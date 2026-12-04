@@ -95,7 +95,7 @@ Do not assume the previous audit is permanently current. Re-check database schem
 Supabase Edge Function:
 - Name/slug: `kofi-api`
 - Last observed status: ACTIVE
-- Last observed deployed version: 16
+- Last observed deployed version: 19
 - JWT gateway verification is disabled; the function handles public routes and checks bearer tokens itself for protected routes.
 - Base URL: `https://shkpktwqfcrsbwltszqn.supabase.co/functions/v1/kofi-api/v1`
 
@@ -146,7 +146,7 @@ Other files added/updated:
 - `website/README.md`
 - `website/index.html`
 
-The Roblox script is currently version 2.7.9; see the migration and performance notes below.
+The Roblox script is currently version 2.8.1; see the migration and performance notes below.
 
 ## Next development priorities
 
@@ -360,3 +360,73 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - Supabase Edge Function kofi-api deployed ACTIVE version 16 with the two profile routes.
 - Website commit: 81619fcd812ea47be12be86a32b66c47668dae8c — [WEBSITE] Add searchable public player profiles.
 - Source verification confirms the Profiles navigation, search form, result cards, individual profile view and public API routes. Live browser interaction and Cloudflare Worker deployment were not performed. Profiles will appear as players submit attempts and their stats rows are created.
+
+## Role-based in-game chat administration — 2026-12-04
+
+Implemented the first release of the website-managed in-game administration system.
+
+### Website Admin Panel
+- Added an **Admin Panel** navigation entry, visible only to signed-in profiles with `role='admin'`.
+- Admins can create and edit custom in-game roles, including the list of commands each role may execute.
+- Admins can create and edit organisations.
+- Admins can add/update/remove in-game administrators using their numeric Roblox User ID, Roblox username, announcement nickname, assigned role, organisation and active status.
+- Admins can edit each command's description and usage text, enable/disable commands, and edit its supported behaviour settings as JSON.
+- The API independently checks the website user's current profile role; hiding the panel is not treated as authorization.
+- Website commit: `ad1a73842362607755539f5e92a39c032ac76c8a` — `[WEBSITE] Add role-based in-game admin panel`.
+- Website module JavaScript passed a syntax check; duplicate HTML IDs and missing static `$('id')` references were not found. No live browser session or Cloudflare Worker deployment was performed.
+
+### Database migration
+- Applied Supabase migration `20261204194658_add_game_admin_and_command_system`.
+- Added tables:
+  - `game_admin_roles`: custom role names/descriptions and `allowed_commands`.
+  - `game_organisations`: organisation names and descriptions.
+  - `game_admins`: Roblox User ID, exact username, announcement nickname, role, organisation and active flag.
+  - `game_command_catalog`: editable command descriptions, usage, enabled state and JSON behaviour settings.
+  - `game_blacklist`: persistent blacklist keyed by Roblox User ID.
+- RLS is enabled on all five tables. Direct `anon` and `authenticated` table privileges are revoked; the Edge Function's server-side secret accesses them.
+- Seeded 29 commands in the catalogue. No roles, organisations or in-game admins were pre-created because no Roblox User ID for Astra was supplied. The website Admin Panel is used to create those entries.
+- Database RLS verification returned `rowsecurity=true` for all five new tables.
+
+### API
+- Supabase Edge Function `kofi-api` is ACTIVE at version **19**.
+- New public game configuration route: `GET /v1/game/config`. Returns active admin display details, command catalogue and blacklisted Roblox User IDs for the client script.
+- New admin-only routes:
+  - `GET /v1/admin/game/config`
+  - `POST /v1/admin/game/manage` (save role, organisation, in-game admin, remove admin, save command settings)
+- New chat command authorization/execution route: `POST /v1/game/command`.
+  - Matches sender's numeric Roblox User ID and Roblox username against the saved active administrator record.
+  - Checks the assigned role's `allowed_commands` and the command catalogue's enabled flag.
+  - Returns `ignored=true` for unknown, inactive, mismatched or unauthorized senders/commands.
+  - Performs persistent blacklist/unblacklist and saved-stat lookups/clears server-side.
+  - Returns local client actions for quiz controls.
+- Private admin/command responses use `Cache-Control: no-store`.
+- Server-side API checks are best-effort identity checks only: the Roblox executor client submits the User ID and username, and a modified client can forge those fields. This is not a secure server-authoritative Roblox permission system.
+
+### Roblox script 2.8.1
+- Added dot-prefix chat command parsing in the existing `TextChatService.MessageReceived` listener. Messages beginning with `.` are reserved for commands and do not enter quiz answer matching.
+- Command authorization is requested from the API; unauthorized or mismatched messages are silently ignored.
+- Implemented 29 commands:
+  `help`, `admins`, `start`, `forcestart`, `stop`, `pause`, `resume`, `skip`, `next`, `restart`, `quiz`, `mode`, `blacklist`, `unblacklist`, `blacklists`, `checkplayer`, `clearplayer`, `resetplayer`, `clear`, `clearanswers`, `clearleaderboard`, `stats`, `playerstats`, `leaderboard`, `announce`, `role`, `reload`, `version`, `status`.
+- Targeted commands require an online username or numeric Roblox User ID. Numeric IDs can target offline players for persistent blacklist and saved-stat operations; local session reset requires the player to be in the current server.
+- `.blacklist` / `.unblacklist` persist by User ID. The script refreshes blacklist configuration at startup, every 60 seconds and immediately after a blacklist change; blacklisted users are ignored by quiz answer processing.
+- `.clearplayer` deletes the target's saved answer events, attempts and player_stats record by default. Behaviour JSON can preserve stats or attempt history if the website admin changes those settings.
+- `.clear` supports `clear_points` and `clear_answers` behaviour flags. `.announce` supports a configurable `prefix`.
+- `.forcestart` bypasses the post-quiz cooldown but still requires the current quiz to be stopped.
+- Added pause-aware question timers, skip/next handling, local leaderboard/session resets, stats lookup, role/admin listing and configuration refresh.
+- In-game admin join/leave announcements use the saved nickname, Roblox username, role and organisation. They are sent through the normal Roblox TextChatService channel. Roblox filtering remains enabled; no filter bypass or retry workaround was added for admin announcements.
+- Script commits:
+  - `5f2b3205eabe346f0bd75d45df5739e274247712` — initial chat commands and player management.
+  - `6758dd307a78b72aabb4deead6cccd26cbc04d0f` — pause/skip handling and filtered announcements.
+  - `107975a070315ef85fb3a94d68631d981431138e` — force-start guard and help message length.
+  - `94e942a9b320f65892394dc54ce438fdbd7f1e51` — script version 2.8.1.
+  - `a23846cf8a8b1e592b4c7b84443d5a74f66a72f4` — version file 2.8.1.
+- The script has not been run in Roblox and no Luau compiler was available. In-game command execution, TextChatService behavior, role/organisation announcement display, and target resolution require user testing.
+- If multiple players run independent QuizBot executor instances in one server, each instance may process the same command or announcement. This client-based architecture does not provide a single server-side command coordinator.
+- The persistent blacklist affects QuizBot clients that refresh and respect the list; it does not kick, mute or restrict Roblox players at the game-server level.
+
+### Next setup steps
+1. Sign in to the website with the Astra admin account and open **Admin Panel**.
+2. Create at least one organisation and one role; select the desired command permissions.
+3. Add each in-game administrator with their correct numeric Roblox User ID and exact Roblox username.
+4. Update/deploy the Cloudflare Worker website if it is not automatically connected to GitHub.
+5. Test commands in a live Roblox server using script version 2.8.1 and check the executor console if a command is ignored.

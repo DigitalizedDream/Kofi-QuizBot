@@ -14,6 +14,7 @@
 - `GET /analytics` — aggregate public counts only
 - `GET /leaderboard?limit=20` — public leaderboard
 - `GET /quizzes?limit=20&search=...` — approved public quiz catalog
+- `GET /quizzes/bulk?limit=100` — all approved public quiz snapshots in one response; strips private correct-answer flags
 - `GET /quizzes/:id` — approved quiz questions and answer options; correct-answer flags are not included
 - `GET /check-answer?quiz_id=...&question_id=...&answer_id=...&version=...` — checks one submitted option against the private published snapshot and returns only a boolean
 - `GET /analytics/questions` — hardest/easiest questions, based on wrong-answer rate and average response time (minimum five responses)
@@ -27,13 +28,14 @@ The deployed function currently rate-limits requests per hashed client IP: 120 G
 The `/check-answer` route exists so the Roblox script can preserve its live chat gameplay without downloading correct-answer flags. It checks a single chosen answer ID and returns only whether that choice is correct. It is still an answer-checking oracle: a determined caller could test multiple options, subject to API rate limits. Do not treat the private answer key as cryptographically inaccessible from a fully user-controlled executor client.
 
 ## Roblox script quiz migration
-- Script version: `2.7.6`
+- Script version: `2.7.7`
 - Built-in quiz definitions were removed from `quizbot.luau`.
-- At startup, the script loads the public catalog (up to 100 quizzes), then retrieves each quiz's published question snapshot through `GET /quizzes/:id`.
+- At startup, the script requests `GET /quizzes/bulk?limit=100`, which returns approved public quiz snapshots in one HTTP response. The Edge Function makes the database queries server-side and strips private correct-answer flags.
 - Question text, points, answer text and answer IDs are mapped into the existing category/question objects. Answer IDs are shuffled alongside answer text.
-- The script stores the downloaded quiz payload in `quizbot_quiz_cache.json`. If the API cannot be reached, it uses this local cache. The first run still requires network access.
-- The script uses `GET /check-answer` for answer correctness; the quiz-detail route never returns `is_correct`.
-- The script migration has been committed, but it has not yet been run inside a Roblox executor/game. HTTP behavior, executor compatibility and cache-file behavior still need an in-game test.
+- The script stores the downloaded quiz payload in `quizbot_quiz_cache.json`. Cache writes run in a separate task; if the API cannot be reached, it uses this local cache. The first run still requires network access.
+- Quiz/category construction yields periodically between batches of quizzes/questions to avoid monopolizing client frames.
+- The script uses `GET /check-answer` for answer correctness; the bulk route never returns `is_correct`.
+- The bulk API route is deployed in Edge Function version 13 (ACTIVE). The script performance change has been committed but still needs in-game profiling to confirm the startup hitch is resolved.
 - The script does not yet submit completed player attempts to `POST /attempts`; global player statistics and question analytics will remain empty until that integration is added.
 
 ## Database tables

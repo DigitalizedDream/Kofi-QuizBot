@@ -2,8 +2,10 @@
 
 ## Current deployment
 - Website source: `website/index.html`
-- Website hosting target: Cloudflare Pages, connected to this repository
-- Production branch: `master`
+- Reported hosting: Cloudflare Worker `kofi-quizbot`
+- Reported public URL: `https://kofi-quizbot.astrakofi.workers.dev/`
+- Account Workers hostname: `astrakofi.workers.dev`
+- GitHub-to-Cloudflare automatic deployment is not yet confirmed.
 - Supabase project: `shkpktwqfcrsbwltszqn` (EU Central)
 - Public API: `https://shkpktwqfcrsbwltszqn.supabase.co/functions/v1/kofi-api/v1`
 
@@ -12,14 +14,27 @@
 - `GET /analytics` — aggregate public counts only
 - `GET /leaderboard?limit=20` — public leaderboard
 - `GET /quizzes?limit=20&search=...` — approved public quiz catalog
-- `GET /quizzes/:id` — approved quiz questions and answer options; correct-answer flags are never returned
+- `GET /quizzes/:id` — approved quiz questions and answer options; correct-answer flags are not included
+- `GET /check-answer?quiz_id=...&question_id=...&answer_id=...&version=...` — checks one submitted option against the private published snapshot and returns only a boolean
 - `GET /analytics/questions` — hardest/easiest questions, based on wrong-answer rate and average response time (minimum five responses)
 - `POST /attempts` — validates submitted answer IDs against the private published snapshot, calculates results server-side and updates player statistics
 - `POST /quizzes/:id/publish` — trusted creator or admin publishes their quiz
 - `POST /admin/quizzes/:id/review` — administrator approves or rejects a quiz
 - `POST /admin/creators/:id/trust` — administrator grants/revokes trusted creator status
 
-API requests are rate-limited per client IP hash: 120 GET requests or 30 POST requests per 60 seconds. Raw IP addresses are not stored. All API requests use the Supabase publishable key as the `apikey` header. The publishable key is designed for public clients; never use a service-role or secret key in website or Roblox code.
+The deployed function currently rate-limits requests per hashed client IP: 120 GET requests or 30 POST requests per 60 seconds. Raw IP addresses are not stored. The function has `verify_jwt=false` because its public read routes are intentionally callable by Roblox clients and the website; protected creator/admin routes perform their own user-JWT checks. The Edge Function uses a server-side Supabase secret. Never put a service-role/secret key in website or Roblox code.
+
+The `/check-answer` route exists so the Roblox script can preserve its live chat gameplay without downloading correct-answer flags. It checks a single chosen answer ID and returns only whether that choice is correct. It is still an answer-checking oracle: a determined caller could test multiple options, subject to API rate limits. Do not treat the private answer key as cryptographically inaccessible from a fully user-controlled executor client.
+
+## Roblox script quiz migration
+- Script version: `2.7.6`
+- Built-in quiz definitions were removed from `quizbot.luau`.
+- At startup, the script loads the public catalog (up to 100 quizzes), then retrieves each quiz's published question snapshot through `GET /quizzes/:id`.
+- Question text, points, answer text and answer IDs are mapped into the existing category/question objects. Answer IDs are shuffled alongside answer text.
+- The script stores the downloaded quiz payload in `quizbot_quiz_cache.json`. If the API cannot be reached, it uses this local cache. The first run still requires network access.
+- The script uses `GET /check-answer` for answer correctness; the quiz-detail route never returns `is_correct`.
+- The script migration has been committed, but it has not yet been run inside a Roblox executor/game. HTTP behavior, executor compatibility and cache-file behavior still need an in-game test.
+- The script does not yet submit completed player attempts to `POST /attempts`; global player statistics and question analytics will remain empty until that integration is added.
 
 ## Database tables
 - `profiles`: creator profile, admin role, trusted status
@@ -42,15 +57,7 @@ RLS is enabled on all public tables. Correct-answer flags are not available thro
 - The API checks roles in the database; hiding controls in the UI is not treated as authorization.
 
 ## Trust and analytics caveat
-Roblox executor code is client-controlled. A client can alter or forge submitted scores and answer events. Do not treat client-submitted analytics as cheat-proof. The API computes correctness and points from the private answer key, not client-supplied correctness flags. However, an executor client can still fabricate answer selections, identities or response times. Treat these rankings as community statistics, not cheat-proof competitive scores. Strong score verification requires trusted server-side game logic or an independently verifiable game session.
+Roblox executor code is client-controlled. A client can alter or forge submitted scores and answer events. Do not treat the leaderboard as cheat-proof. The API computes correctness and points from the private answer key, not client-supplied correctness flags. However, an executor client can still fabricate answer selections, identities or response times. Treat these rankings as community statistics, not cheat-proof competitive scores. Strong score verification requires trusted server-side game logic or an independently verifiable game session.
 
 ## Website hosting setup
-Cloudflare Pages Git integration:
-- Repository: `DigitalizedDream/Kofi-QuizBot`
-- Production branch: `master`
-- Root directory: `website`
-- Framework preset: `None`
-- Build command: leave blank
-- Build output directory: `.`
-
-The site is static HTML and needs no build step. After Git integration, pushes to `master` deploy automatically. Cloudflare Pages will assign a project `*.pages.dev` hostname; the exact hostname is assigned by Cloudflare.
+The user has supplied the Cloudflare Worker hostname and URL above. Do not assume this is a Pages project or that it is connected to GitHub. Verify the Cloudflare dashboard's Worker deployment source before documenting automatic deployments.

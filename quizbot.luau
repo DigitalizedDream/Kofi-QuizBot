@@ -930,8 +930,9 @@ local function startChatListening(message: string, player: Player)
     end
     if matchingLetter or matchAnswer then
         local isCorrect = false
+        local selectedAnswerIndex
         if currentQuestion.apiQuizId then
-            local selectedAnswerIndex = matchingLetter and table.find(letters, matchingLetter)
+            selectedAnswerIndex = matchingLetter and table.find(letters, matchingLetter)
                 or table.find(currentQuestion.answers, matchAnswer)
             if not selectedAnswerIndex then
                 return

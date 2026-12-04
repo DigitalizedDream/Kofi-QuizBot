@@ -82,7 +82,48 @@ local function Chat(msg, force)
     if settings.disableChat and not force then
         return
     end
-    textChatService.TextChannels.RBXGeneral:SendAsync(msg)
+
+    -- TextChatService channels vary between experiences. Prefer RBXGeneral,
+    -- then use another available channel instead of indexing a missing child.
+    local channels = textChatService:FindFirstChild("TextChannels")
+    local generalChannel = channels and channels:FindFirstChild("RBXGeneral")
+    if generalChannel and generalChannel:IsA("TextChannel") then
+        local success, err = pcall(function()
+            generalChannel:SendAsync(tostring(msg))
+        end)
+        if not success then
+            warn("quizbot chat error | " .. tostring(err))
+        end
+        return
+    end
+
+    if channels then
+        for _, channel in ipairs(channels:GetChildren()) do
+            if channel:IsA("TextChannel") then
+                local success, err = pcall(function()
+                    channel:SendAsync(tostring(msg))
+                end)
+                if not success then
+                    warn("quizbot chat error | " .. tostring(err))
+                end
+                return
+            end
+        end
+    end
+
+    -- Compatibility fallback for experiences still using legacy chat.
+    local legacyEvents = replicatedStorage:FindFirstChild("DefaultChatSystemChatEvents")
+    local sayMessageRequest = legacyEvents and legacyEvents:FindFirstChild("SayMessageRequest")
+    if sayMessageRequest then
+        local success, err = pcall(function()
+            sayMessageRequest:FireServer(tostring(msg), "All")
+        end)
+        if not success then
+            warn("quizbot legacy chat error | " .. tostring(err))
+        end
+    else
+        warn("quizbot chat error | No usable chat channel was found")
+    end
 end
 
 local function shuffle(tbl) -- Table shuffle function by sleitnick
@@ -132,6 +173,10 @@ end
 setgenv("QUIZBOT_RUNNING", true)
 
 local function copyLatestScript() -- copies latest loadstring version of the script to clipboard
+    if not setclipboard then
+        notify("Clipboard unavailable", "Your executor does not support copying to the clipboard")
+        return
+    end
     setclipboard('loadstring(game:HttpGet("https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau", true))()')
     notify("Script copied", "The latest version of quizbot has been copied to your clipboard")
 end
@@ -139,8 +184,18 @@ end
 local DATA_FILENAME = "quizbot_data.json"
 type dataValueType = string | number | boolean
 local data: {[string]: dataValueType} = {}
-if isfile and isfile(DATA_FILENAME) then
-    data = HttpService:JSONDecode(readfile(DATA_FILENAME))
+if isfile and readfile then
+    local fileExists, exists = pcall(isfile, DATA_FILENAME)
+    if fileExists and exists then
+        local readSuccess, savedData = pcall(function()
+            return HttpService:JSONDecode(readfile(DATA_FILENAME))
+        end)
+        if readSuccess and type(savedData) == "table" then
+            data = savedData
+        else
+            warn("quizbot data warning | Saved settings file is invalid; defaults will be used")
+        end
+    end
 end
 
 local function writeToDataFile(key: string, value: dataValueType)
@@ -148,8 +203,16 @@ local function writeToDataFile(key: string, value: dataValueType)
         notify("Can't write to file", "Your exploit does not support the writefile function. Your settings will not be saved.")
         return
     end
+    local previousValue = data[key]
     data[key] = value
-    writefile(DATA_FILENAME, HttpService:JSONEncode(data))
+    local writeSuccess, writeError = pcall(function()
+        writefile(DATA_FILENAME, HttpService:JSONEncode(data))
+    end)
+    if not writeSuccess then
+        data[key] = previousValue
+        warn("quizbot data error | " .. tostring(writeError))
+        notify("Can't save settings", "The settings file could not be written")
+    end
 end
 local function getDataFileValue(key: string): dataValueType?
     return data[key]
@@ -1795,10 +1858,15 @@ local success, errorMessage = pcall(function()
 end)
 if not success then -- if the libary is down for any reason, ask user to report it on discord
     notify("quizbot error", "Failed to load UI libary. Please report this bug in the Discord server:", {
-        Callback = setclipboard("https://discord.gg/wm384KFFMC"),
+        Callback = function()
+            if setclipboard then
+                setclipboard("https://discord.gg/wm384KFFMC")
+            end
+        end,
         Button1 = "Copy invite link"
     })
     warn("quizbot error [UI LIB] | " .. errorMessage)
+    setgenv("QUIZBOT_RUNNING", false)
     return -- stops the script
 end
 

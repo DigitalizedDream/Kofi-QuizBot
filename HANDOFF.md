@@ -300,3 +300,14 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - This is a startup check, not a background poll while a quiz is running. It requires the executor to support `game:HttpGet` and `loadstring`, which the existing version check already relied on.
 - The update executes repository code from `master`; only update from the trusted project repository. No cryptographic signature verification is implemented.
 - Source-level verification only; no Luau compiler or live Roblox executor was available to test the handoff.
+
+## Global leaderboard and analytics attempt submission — 2026-12-04
+
+- Root cause of empty global stats: the Supabase API already implemented `POST /v1/attempts`, but `quizbot.luau` never called it. The live database had 0 quiz attempts, 0 answer events, and 0 player-stat rows at investigation time.
+- Script now records each participating player's latest selected answer per published quiz question, including incorrect answers. In Quiz mode, a retry replaces that player's earlier answer for the same question; in Kahoot mode the existing one-answer lock remains authoritative.
+- Each recorded answer includes the immutable quiz question ID, selected answer ID, and elapsed response time. At normal quiz completion, the script submits one attempt per participating player to the existing API. The API validates the quiz version and answer IDs against the private published snapshot, writes `quiz_attempts` and `answer_events`, then updates `player_stats` through `increment_player_stats`.
+- Local/non-database quizzes are ignored. Players who did not submit any answer are not counted as having played the quiz. Attempts are only published after a quiz reaches its normal completion; manually stopping the quiz early does not publish partial attempts.
+- Upload failures are logged in the executor console and surfaced with a notification; successful uploads are logged with the number of player attempts submitted.
+- Version bumped to 2.7.8 so the startup GitHub updater can fetch this change.
+- Existing API calculates stored points from correct answers and the published question point values. Its global points may not exactly mirror all in-game bonuses or Kahoot time-decay scoring; client-side game scoring remains separate.
+- Database/API schema did not need changes. Source and database counts were checked; live Roblox POST execution, analytics refresh, and leaderboard display still require an in-game test.

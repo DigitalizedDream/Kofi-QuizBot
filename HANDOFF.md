@@ -352,6 +352,9 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - Privacy: both routes explicitly filter player_stats.is_public = true. They expose aggregate player statistics only; no quiz-by-quiz answer history, raw answer events, private records or answer keys are returned.
 - Player identity/logging: numeric roblox_user_id is the canonical identity and primary key for player_stats; quiz_attempts and answer_events also record the Roblox User ID. The attempt ingestion code uses player.UserId as roblox_user_id, while player.DisplayName is retained as display_name for human-readable presentation. The stats upsert conflicts on roblox_user_id and refreshes the display name, so username/display-name changes do not create a second player record.
 - Existing leaderboard results already include roblox_user_id alongside display_name; the website continues to show the display name visually.
+- Updated `quizbot.luau` to send `player.UserId` as the canonical roblox_user_id and `player.Name` as the human-readable username in display_name (rather than the mutable DisplayName). This keeps records keyed by User ID while showing the Roblox username in profiles/leaderboards. Script version is now **2.7.9**; version_number.luau returns 2.7.9.
+- Script commit: `fd1ed0b48d577a22003bfa6dd11a004c1dac51b8` — `[STATS] Display Roblox usernames while logging by User ID`.
+- Version commit: `27cefe69a1e97d6b314f43c7d47b54a28bd9eb43` — `[VERSION] Release version 2.7.9`.
 - No database schema migration was needed. Existing is_public privacy setting is respected.
 - Supabase Edge Function kofi-api deployed ACTIVE version 16 with the two profile routes.
 - Website commit: 81619fcd812ea47be12be86a32b66c47668dae8c — [WEBSITE] Add searchable public player profiles.

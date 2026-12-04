@@ -388,7 +388,7 @@ Implemented the first release of the website-managed in-game administration syst
 - Database RLS verification returned `rowsecurity=true` for all five new tables.
 
 ### API
-- Supabase Edge Function `kofi-api` is ACTIVE at version **20**.
+- Supabase Edge Function `kofi-api` is ACTIVE at version **21**.
 - New public game configuration route: `GET /v1/game/config`. Returns active admin display details, command catalogue and blacklisted Roblox User IDs for the client script.
 - New admin-only routes:
   - `GET /v1/admin/game/config`

@@ -264,7 +264,7 @@ local function recordApiAnswer(player: Player, questionObject, answerIndex: numb
     if not record then
         record = {
             roblox_user_id = userId,
-            display_name = player.DisplayName,
+            display_name = player.Name,
             quiz_id = questionObject.apiQuizId,
             quiz_version = questionObject.apiQuizVersion,
             answers = {},

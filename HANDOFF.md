@@ -95,7 +95,7 @@ Do not assume the previous audit is permanently current. Re-check database schem
 Supabase Edge Function:
 - Name/slug: `kofi-api`
 - Last observed status: ACTIVE
-- Last observed deployed version: 11
+- Last observed deployed version: 16
 - JWT gateway verification is disabled; the function handles public routes and checks bearer tokens itself for protected routes.
 - Base URL: `https://shkpktwqfcrsbwltszqn.supabase.co/functions/v1/kofi-api/v1`
 
@@ -342,3 +342,17 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - This is an admin-only website interface, not a private distribution channel: the repository and raw GitHub source URL remain public, so anyone with that URL can still retrieve the script outside the website.
 - Website source commit: `f75aeab480602a53e29dd0bf899b9d09ef836389` — `[WEBSITE] Add admin-only raw script loader`.
 - Source inspection only; no authenticated browser session or Cloudflare Worker deployment was executed. The website host must pick up the GitHub commit before the page is live.
+
+## Public player profiles and User ID-based statistics — 2026-12-04
+
+- Added a public **Profiles** navigation page beside Analytics. Visitors can search public player records by Roblox username/display name or exact numeric Roblox User ID, then open a profile showing total points, games played, correct answers, wrong answers, accuracy and last-updated date. Profiles link to the corresponding Roblox profile.
+- Added public API routes to kofi-api:
+  - GET /v1/profiles?search=<username-or-user-id> returns up to 25 matching public player summaries. Searches shorter than 2 or longer than 32 characters are rejected. Numeric searches match the exact Roblox User ID; text searches match display names.
+  - GET /v1/profiles/:roblox_user_id returns one public profile. Private/nonexistent profiles return 404.
+- Privacy: both routes explicitly filter player_stats.is_public = true. They expose aggregate player statistics only; no quiz-by-quiz answer history, raw answer events, private records or answer keys are returned.
+- Player identity/logging: numeric roblox_user_id is the canonical identity and primary key for player_stats; quiz_attempts and answer_events also record the Roblox User ID. The attempt ingestion code uses player.UserId as roblox_user_id, while player.DisplayName is retained as display_name for human-readable presentation. The stats upsert conflicts on roblox_user_id and refreshes the display name, so username/display-name changes do not create a second player record.
+- Existing leaderboard results already include roblox_user_id alongside display_name; the website continues to show the display name visually.
+- No database schema migration was needed. Existing is_public privacy setting is respected.
+- Supabase Edge Function kofi-api deployed ACTIVE version 16 with the two profile routes.
+- Website commit: 81619fcd812ea47be12be86a32b66c47668dae8c — [WEBSITE] Add searchable public player profiles.
+- Source verification confirms the Profiles navigation, search form, result cards, individual profile view and public API routes. Live browser interaction and Cloudflare Worker deployment were not performed. Profiles will appear as players submit attempts and their stats rows are created.

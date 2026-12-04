@@ -388,7 +388,7 @@ Implemented the first release of the website-managed in-game administration syst
 - Database RLS verification returned `rowsecurity=true` for all five new tables.
 
 ### API
-- Supabase Edge Function `kofi-api` is ACTIVE at version **19**.
+- Supabase Edge Function `kofi-api` is ACTIVE at version **20**.
 - New public game configuration route: `GET /v1/game/config`. Returns active admin display details, command catalogue and blacklisted Roblox User IDs for the client script.
 - New admin-only routes:
   - `GET /v1/admin/game/config`
@@ -409,7 +409,7 @@ Implemented the first release of the website-managed in-game administration syst
   `help`, `admins`, `start`, `forcestart`, `stop`, `pause`, `resume`, `skip`, `next`, `restart`, `quiz`, `mode`, `blacklist`, `unblacklist`, `blacklists`, `checkplayer`, `clearplayer`, `resetplayer`, `clear`, `clearanswers`, `clearleaderboard`, `stats`, `playerstats`, `leaderboard`, `announce`, `role`, `reload`, `version`, `status`.
 - Targeted commands require an online username or numeric Roblox User ID. Numeric IDs can target offline players for persistent blacklist and saved-stat operations; local session reset requires the player to be in the current server.
 - `.blacklist` / `.unblacklist` persist by User ID. The script refreshes blacklist configuration at startup, every 60 seconds and immediately after a blacklist change; blacklisted users are ignored by quiz answer processing.
-- `.clearplayer` deletes the target's saved answer events, attempts and player_stats record by default. Behaviour JSON can preserve stats or attempt history if the website admin changes those settings.
+- `.clearplayer` deletes the target's saved answer events, attempts and player_stats record by default. Behaviour JSON can preserve stats or attempt history if the website admin changes those settings. Supported behaviour keys are documented in the Admin Panel: `.clear` uses `clear_points`/`clear_answers`; `.clearplayer` uses `clear_stats`/`clear_attempt_history`; `.blacklist` uses `require_reason`; `.announce` uses `prefix`. Other commands currently use their default behaviour.
 - `.clear` supports `clear_points` and `clear_answers` behaviour flags. `.announce` supports a configurable `prefix`.
 - `.forcestart` bypasses the post-quiz cooldown but still requires the current quiz to be stopped.
 - Added pause-aware question timers, skip/next handling, local leaderboard/session resets, stats lookup, role/admin listing and configuration refresh.

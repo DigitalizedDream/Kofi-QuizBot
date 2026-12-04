@@ -13,6 +13,8 @@
 - `GET /leaderboard?limit=20` — public leaderboard
 - `GET /quizzes?limit=20&search=...` — approved public quiz catalog
 - `GET /quizzes/:id` — approved quiz questions and answer options; correct-answer flags are never returned
+- `GET /analytics/questions` — hardest/easiest questions, based on wrong-answer rate and average response time (minimum five responses)
+- `POST /attempts` — validates submitted answer IDs against the private published snapshot, calculates results server-side and updates player statistics
 - `POST /quizzes/:id/publish` — trusted creator or admin publishes their quiz
 - `POST /admin/quizzes/:id/review` — administrator approves or rejects a quiz
 - `POST /admin/creators/:id/trust` — administrator grants/revokes trusted creator status
@@ -40,7 +42,7 @@ RLS is enabled on all public tables. Correct-answer flags are not available thro
 - The API checks roles in the database; hiding controls in the UI is not treated as authorization.
 
 ## Trust and analytics caveat
-Roblox executor code is client-controlled. A client can alter or forge submitted scores and answer events. Do not treat client-submitted analytics as cheat-proof. Strong score verification requires trusted server-side game logic or an independently verifiable game session.
+Roblox executor code is client-controlled. A client can alter or forge submitted scores and answer events. Do not treat client-submitted analytics as cheat-proof. The API computes correctness and points from the private answer key, not client-supplied correctness flags. However, an executor client can still fabricate answer selections, identities or response times. Treat these rankings as community statistics, not cheat-proof competitive scores. Strong score verification requires trusted server-side game logic or an independently verifiable game session.
 
 ## Website hosting setup
 Cloudflare Pages Git integration:

@@ -320,3 +320,15 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - This is a console print only; it does not change gameplay, update behavior or the version number.
 - Commit: f3d2a27828cc83bea011602a8d40326af6b4a1e1 — `[VERSION] Print running script version at startup`.
 - Source-level change; no live executor/Roblox runtime test was performed.
+
+
+## Editing published quizzes from the website — 2026-12-04
+
+- Extended the Creator Studio's **Your quizzes** list so trusted creators and admins can open their own published quizzes for editing; regular creators can continue editing drafts, pending submissions and rejected quizzes.
+- Published quiz editing loads the active immutable published snapshot through an authenticated management endpoint, including private correct-answer flags for the owner/trusted creator/admin only. Public quiz endpoints continue to omit correctness flags.
+- Saving a published edit calls the authenticated `POST /v1/quizzes/:id/update` endpoint. It validates metadata, question text, four answers, one correct choice, point multipliers and time limits; writes a new set of question/answer rows; creates the next immutable `quiz_versions` snapshot; and advances `published_version` while keeping the quiz approved. The old published snapshot remains intact for version-aware historical records.
+- Existing question rows are retained for historical answer-event references. New rows use positions after the previous maximum to satisfy the database's per-quiz position uniqueness constraint; the new published snapshot uses normal 1-based question positions.
+- The editor shows a dedicated **Save & publish update** action for published quizzes and hides draft/review actions while editing a published version. Cancel/reset returns the builder to normal create/edit mode.
+- No database schema migration was required. Supabase Edge Function `kofi-api` deployed ACTIVE at version **15** with authenticated `GET /v1/quizzes/:id/manage` and `POST /v1/quizzes/:id/update` routes.
+- Website source commit: `7ce7888f9c304006406e1f9a3c8182c54f0dae1a` — `[WEBSITE] Allow editing published quizzes`.
+- Source-level verification confirms the published edit button, authenticated management read, update request, save confirmation and cancel reset are present. No authenticated browser save was executed, so a real edit should be tested from the website before relying on it in production. The multi-step API write is not a single SQL transaction; if an unexpected database error occurs after question insertion, some unused question rows may remain, but the active published snapshot is not switched until the new snapshot is inserted.

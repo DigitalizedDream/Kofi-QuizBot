@@ -17,13 +17,15 @@
 - `POST /admin/quizzes/:id/review` — administrator approves or rejects a quiz
 - `POST /admin/creators/:id/trust` — administrator grants/revokes trusted creator status
 
-All API requests use the Supabase publishable key as the `apikey` header. The publishable key is designed for public clients; never use a service-role or secret key in website or Roblox code.
+API requests are rate-limited per client IP hash: 120 GET requests or 30 POST requests per 60 seconds. Raw IP addresses are not stored. All API requests use the Supabase publishable key as the `apikey` header. The publishable key is designed for public clients; never use a service-role or secret key in website or Roblox code.
 
 ## Database tables
 - `profiles`: creator profile, admin role, trusted status
 - `quizzes`: metadata, owner, visibility, approval status and version
 - `quiz_questions`: question text, position, points and time limit
 - `quiz_answers`: answer options and private correct-answer flags
+- `quiz_versions`: immutable published quiz snapshots, including private answer keys
+- `api_rate_limits`: hashed per-IP rate-limit buckets; no raw IP address is stored
 - `player_stats`: public leaderboard fields and visibility choice
 - `quiz_attempts`: private attempt records
 - `answer_events`: private per-question result and response-time history

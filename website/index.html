@@ -87,7 +87,6 @@ const API=SUPABASE_URL+'/functions/v1/kofi-api/v1';
 const supabase=createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);
 let session=null,authMode='login',quizzes=[],editingQuizId=null,editingPublishedQuiz=false,isAdmin=false;
-const SCRIPT_RAW_URL='https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau';
 $('year').textContent=new Date().getFullYear();
 function page(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo({top:0,behavior:'smooth'});if(name==='quizzes')loadQuizzes();if(name==='leaderboard')loadLeaderboard();if(name==='analytics')loadAnalytics();if(name==='profiles')resetProfilesPage();if(name==='builder')syncBuilder();if(name==='gameadmin'&&isAdmin)loadGameAdminPanel()}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));

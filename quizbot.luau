@@ -2,6 +2,7 @@ local VERSION = "2.7.4"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
+local userCooldownTokens = {}
 local currentQuestion
 local questionAnsweredBy
 local quizRunning = false
@@ -686,14 +687,20 @@ local function startChatListening(message: string, player: Player)
             if awaitingAnswer then
                 SendMessageIfPossible("❌ | "..player.DisplayName.." wrong answer. Try again in "..tostring(settings.userCooldown).." seconds.")
             end
+            local cooldownToken = (userCooldownTokens[player.Name] or 0) + 1
+            userCooldownTokens[player.Name] = cooldownToken
             if not table.find(userCooldowns, player.Name) then
                 table.insert(userCooldowns, player.Name)
             end
             task.delay(settings.userCooldown, function()
+                if userCooldownTokens[player.Name] ~= cooldownToken then
+                    return -- a newer cooldown has replaced this one
+                end
                 local cooldownIndex = table.find(userCooldowns, player.Name)
                 if cooldownIndex then
                     table.remove(userCooldowns, cooldownIndex)
                 end
+                userCooldownTokens[player.Name] = nil
             end)
         elseif mode == "Kahoot" then
             table.insert(submittedAnswer, player.Name)

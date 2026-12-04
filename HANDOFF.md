@@ -246,4 +246,4 @@ Next steps:
 - When reopening an older draft with a non-preset integer multiplier, the editor adds a temporary custom option so its saved value is not silently changed.
 - The Roblox script already loads `questionInfo.points` as the question value, announces `N× points for question` whenever the value is above 1, and applies the multiplier to correct-answer points.
 - Commit: `3c345602cee18f8738e1e73355fff0745fe7c523` — `[WEBSITE] Add quick question point multiplier choices`.
-- Validation pending final source parse.
+- Validation: website module JavaScript parses; no duplicate HTML IDs or missing static DOM references; dropdown presets and numeric serialization were confirmed in source.

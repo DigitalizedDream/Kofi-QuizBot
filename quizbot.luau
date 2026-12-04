@@ -1,4 +1,4 @@
-local VERSION = "2.7.6"
+local VERSION = "2.7.7"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -1071,28 +1071,24 @@ do
     end
 
     local function downloadPublishedQuizzes()
-        local catalog = getApiJson(API_BASE_URL.."/quizzes?limit=100")
-        if not catalog or type(catalog.data) ~= "table" or #catalog.data == 0 then
+        -- One bulk request replaces the old catalog + 53 individual quiz requests.
+        local response = getApiJson(API_BASE_URL.."/quizzes/bulk?limit=100")
+        if not response or type(response.data) ~= "table" or #response.data == 0 then
             return nil
         end
 
-        local downloaded = {}
-        for _, quizInfo in ipairs(catalog.data) do
-            if type(quizInfo.id) ~= "string" then
+        for _, quizDataEntry in ipairs(response.data) do
+            if type(quizDataEntry.quiz) ~= "table" or type(quizDataEntry.quiz.id) ~= "string"
+                or type(quizDataEntry.questions) ~= "table" then
                 return nil
             end
-            local details = getApiJson(API_BASE_URL.."/quizzes/"..quizInfo.id)
-            if not details or type(details.quiz) ~= "table" or type(details.questions) ~= "table" then
-                return nil
-            end
-            table.insert(downloaded, details)
         end
-        return downloaded
+        return response.data
     end
 
     local quizData = downloadPublishedQuizzes()
     if quizData then
-        writeQuizCache(quizData)
+        task.spawn(writeQuizCache, quizData)
         print("[Kofi QuizBot] Updated published quizzes from the database.")
     else
         quizData = readQuizCache()
@@ -1107,7 +1103,11 @@ do
 
     local loadedQuizCount = 0
     local loadedQuestionCount = 0
-    for _, quizDataEntry in ipairs(quizData) do
+    for quizIndex, quizDataEntry in ipairs(quizData) do
+        -- Yield periodically so large quiz banks do not monopolize the client frame.
+        if quizIndex > 1 and (quizIndex - 1) % 5 == 0 then
+            task.wait()
+        end
         local quizInfo = quizDataEntry.quiz
         if type(quizInfo) == "table" and type(quizDataEntry.questions) == "table" then
             local categoryName = tostring(quizInfo.category or quizInfo.title or "General")
@@ -1115,7 +1115,10 @@ do
             local category = categoryManager.New(categoryName, difficulty)
             local quizQuestionCount = 0
 
-            for _, questionInfo in ipairs(quizDataEntry.questions) do
+            for questionIndex, questionInfo in ipairs(quizDataEntry.questions) do
+                if questionIndex > 1 and (questionIndex - 1) % 20 == 0 then
+                    task.wait()
+                end
                 if type(questionInfo.question_text) == "string" and type(questionInfo.id) == "string"
                     and type(questionInfo.answers) == "table" and #questionInfo.answers >= 2 then
                     local answerTexts = {}

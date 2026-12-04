@@ -1110,9 +1110,10 @@ do
         end
         local quizInfo = quizDataEntry.quiz
         if type(quizInfo) == "table" and type(quizDataEntry.questions) == "table" then
-            local categoryName = tostring(quizInfo.category or quizInfo.title or "General")
-            local difficulty = tostring(quizInfo.difficulty or "")
-            local category = categoryManager.New(categoryName, difficulty)
+            -- Match the website catalog: each published quiz is listed by its own title,
+            -- rather than being grouped under its broader category and difficulty.
+            local quizTitle = tostring(quizInfo.title or quizInfo.category or "Untitled Quiz")
+            local category = categoryManager.New(quizTitle, "")
             local quizQuestionCount = 0
 
             for questionIndex, questionInfo in ipairs(quizDataEntry.questions) do

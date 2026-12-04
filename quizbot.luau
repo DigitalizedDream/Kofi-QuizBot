@@ -266,25 +266,47 @@ local function resolveCorrectAnswerIndex(questionObject): number?
     return nil
 end
 
--- check if running latest version from GitHub
+-- Check GitHub and automatically replace this startup copy when a newer version exists.
+-- This runs before quizbot creates its gameplay tasks/connections, so the old copy can
+-- safely hand off to the freshly downloaded script without leaving active gameplay loops.
 local LATEST_VERSION_URL = "https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/version_number.luau"
-local success, LATEST_VERSION: string = pcall(function()
-    return loadstring(game:HttpGet(LATEST_VERSION_URL))() -- this returns a string, such as "2.5.7"
+local LATEST_SCRIPT_URL = "https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau"
+
+local versionCheckSuccess, LATEST_VERSION = pcall(function()
+    local versionSource = game:HttpGet(LATEST_VERSION_URL, true)
+    local versionChunk = loadstring(versionSource)
+    assert(type(versionChunk) == "function", "GitHub version file could not be compiled")
+    return versionChunk()
 end)
 
-local outdated = if success and LATEST_VERSION then VERSION ~= LATEST_VERSION else false
+local outdated = versionCheckSuccess
+    and type(LATEST_VERSION) == "string"
+    and LATEST_VERSION ~= ""
+    and VERSION ~= LATEST_VERSION
+
 if outdated then
-    if not getDataFileValue("disableVersionAlert") then -- true if user has pressed "Don't show again" before
-        notify(
-            "Outdated quizbot version",
-            "You are running an outdated version of quizbot. Click the button below to copy the latest version of this script",
-            {
-                Callback = copyLatestScript,
-                Button1 = "Copy latest version",
-            },
-            10
-        )
+    notify("QuizBot update found", "Updating "..VERSION.." → "..LATEST_VERSION.."...", nil, 8)
+
+    local updateSuccess, updateError = pcall(function()
+        local latestSource = game:HttpGet(LATEST_SCRIPT_URL, true)
+        assert(type(latestSource) == "string" and #latestSource > 0, "GitHub returned an empty script")
+        local latestChunk = loadstring(latestSource)
+        assert(type(latestChunk) == "function", "The latest script could not be compiled")
+
+        -- Release the single-instance lock immediately before starting the replacement.
+        -- The new copy will acquire it during its own startup.
+        setgenv("QUIZBOT_RUNNING", false)
+        latestChunk()
+    end)
+
+    if updateSuccess then
+        return
     end
+
+    -- If download/compilation/execution fails, leave this copy usable.
+    setgenv("QUIZBOT_RUNNING", true)
+    warn("quizbot update error | "..tostring(updateError))
+    notify("Automatic update failed", "Continuing with version "..VERSION..". Check your executor's HTTP/loadstring support.", nil, 10)
 end
 
 local function EscapePattern(pattern: string) -- escapes magic characters in pattern

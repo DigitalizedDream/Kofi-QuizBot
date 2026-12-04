@@ -1,4 +1,4 @@
-local VERSION = "2.8.2"
+local VERSION = "2.8.3"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -2062,10 +2062,28 @@ end
 ---------- UI ----------
 local library, window
 
-setgenv("DISABLE_RAYFIELD_REQUESTS", true) -- Disables Rayfield's analytic reports
-setgenv("rayfieldCached", true) -- Disables Rayfield's splash screen
+setgenv("DISABLE_RAYFIELD_REQUESTS", true) -- Disables Rayfield analytics
+setgenv("rayfieldCached", true) -- Disables Rayfield splash screen
+local uiStage = "downloading the official Rayfield source"
 local success, errorMessage = pcall(function()
-    library = loadstring(game:HttpGet('https://raw.githubusercontent.com/Damian-11/Rayfield/stable/source.lua'))() -- Rayfield lib
+    local rayfieldSource = game:HttpGet("https://sirius.menu/rayfield")
+    if type(rayfieldSource) ~= "string" or rayfieldSource == "" then
+        error("The official Rayfield URL returned an empty response")
+    end
+
+    uiStage = "compiling the official Rayfield source"
+    local rayfieldLoader, compileError = loadstring(rayfieldSource)
+    if type(rayfieldLoader) ~= "function" then
+        error("Rayfield compilation failed: " .. tostring(compileError))
+    end
+
+    uiStage = "running the official Rayfield loader"
+    library = rayfieldLoader()
+    if type(library) ~= "table" then
+        error("The official Rayfield loader did not return a library table")
+    end
+
+    uiStage = "creating the QuizBot window"
     window = library:CreateWindow({
         Name = "quizbot | Made by Damian11 AKA Quizzer",
         LoadingTitle = "Loading quizbot...",
@@ -2075,8 +2093,8 @@ local success, errorMessage = pcall(function()
         DisableBuildWarnings = true,
     })
 end)
-if not success then -- if the libary is down for any reason, ask user to report it on discord
-    notify("quizbot error", "Failed to load UI libary. Please report this bug in the Discord server:", {
+if not success then
+    notify("quizbot error", "Rayfield failed while " .. uiStage .. ". Please report this bug in the Discord server:", {
         Callback = function()
             if setclipboard then
                 setclipboard("https://discord.gg/wm384KFFMC")
@@ -2084,9 +2102,9 @@ if not success then -- if the libary is down for any reason, ask user to report 
         end,
         Button1 = "Copy invite link"
     })
-    warn("quizbot error [UI LIB] | " .. errorMessage)
+    warn("quizbot error [UI LIB] | Stage: " .. uiStage .. " | " .. tostring(errorMessage))
     setgenv("QUIZBOT_RUNNING", false)
-    return -- stops the script
+    return
 end
 
 local function toggleUI(_actionName, inputState, _inputObject)

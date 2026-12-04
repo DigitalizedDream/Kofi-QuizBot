@@ -32,23 +32,24 @@ Important security caveat: Roblox executor clients are user-controlled. API-side
 
 ## Website deployment and account
 
-The user reports that the website is now deployed and supplied this public URL:
+The user reports that the website is deployed on Cloudflare Workers and clarified the new account-level Workers hostname:
 
-- Website URL: https://kofi-quizbot.giannisbalomenos14.workers.dev/
-- Hosting type indicated by the hostname: Cloudflare Worker on a `workers.dev` domain.
-- This is not a confirmed Cloudflare Pages deployment; do not describe it as Pages unless the hosting setup is later changed or verified.
+- Cloudflare account Workers subdomain: `astrakofi.workers.dev`
+- Worker name: `kofi-quizbot`
+- Expected full Worker URL: `https://kofi-quizbot.astrakofi.workers.dev/`
+- The account-level hostname is `astrakofi.workers.dev`; do not mistake it for the complete app URL.
+- Hosting type indicated by the hostname: Cloudflare Worker on a `workers.dev` domain. This is not a confirmed Cloudflare Pages deployment.
 - User's website account username: `astra`.
 - Treat `astra` as the user's site username, not proof that the account has administrator or trusted-creator permissions. Verify roles in Supabase before relying on them.
 
-URL/privacy note:
-- The supplied public URL contains the Cloudflare account subdomain `giannisbalomenos14`. The user had previously expressed a preference not to expose their personal identifier in the public URL. They supplied this URL as the current deployed address, so preserve it as the current URL, but tactfully flag this trade-off before making further URL recommendations. A Pages `pages.dev` hostname or a custom domain would be a separate hosting/domain configuration, not something to assume is already set up.
+The previous account subdomain was `giannisbalomenos14.workers.dev`. The user changed it to `astrakofi.workers.dev` to avoid exposing the old identifier in the public hostname. Do not revert to or recommend the old hostname.
 
 Next website tasks:
-1. Open the supplied URL and verify the site actually loads.
+1. Open `https://kofi-quizbot.astrakofi.workers.dev/` and verify the site actually loads.
 2. Test the live site's Supabase API configuration and core pages.
 3. Check whether the Cloudflare Worker deployment is connected to the current GitHub repository and automatically updates from `master`; do not assume it does.
-4. Verify the `astra` account exists and determine its actual role/trusted status securely through Supabase.
-5. Keep deployment type and URL privacy accurately documented.
+4. Verify the `astra` account exists and determine its actual role/trusted status securely.
+5. Keep deployment type and URL accurately documented.
 
 ## Supabase project
 
@@ -109,7 +110,7 @@ Potential follow-up review items:
 - Last checked JavaScript syntax was valid.
 - Latest known website change defaults quiz visibility to public-after-approval.
 
-The live URL is now supplied above, but it has not yet been independently verified in this handoff update. Do not claim that authentication, data loading or publishing workflows have been tested end-to-end.
+The Worker URL has been supplied by the user but has not yet been independently verified in this handoff update. Do not claim that authentication, data loading or publishing workflows have been tested end-to-end.
 
 ## GitHub changes made during initial platform foundation
 

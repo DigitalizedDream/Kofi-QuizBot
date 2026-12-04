@@ -279,10 +279,28 @@ local versionCheckSuccess, LATEST_VERSION = pcall(function()
     return versionChunk()
 end)
 
+local function isNewerVersion(remoteVersion: string, localVersion: string): boolean
+    local remoteParts = string.split(remoteVersion, ".")
+    local localParts = string.split(localVersion, ".")
+    local partCount = math.max(#remoteParts, #localParts)
+
+    for index = 1, partCount do
+        local remotePart = tonumber(remoteParts[index]) or 0
+        local localPart = tonumber(localParts[index]) or 0
+        if remotePart > localPart then
+            return true
+        elseif remotePart < localPart then
+            return false
+        end
+    end
+
+    return false
+end
+
 local outdated = versionCheckSuccess
     and type(LATEST_VERSION) == "string"
     and LATEST_VERSION ~= ""
-    and VERSION ~= LATEST_VERSION
+    and isNewerVersion(LATEST_VERSION, VERSION)
 
 if outdated then
     notify("QuizBot update found", "Updating "..VERSION.." → "..LATEST_VERSION.."...", nil, 8)

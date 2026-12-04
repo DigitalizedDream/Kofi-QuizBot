@@ -1714,6 +1714,7 @@ local function startQuiz(category: string, force: boolean?)
     end
     if force then
         if quizRunning then notify("Quiz already running", "Stop the current quiz before force-starting another one"); return end
+        if currentlySending then notify("Another message is being sent", "Wait for the current message to finish before force-starting"); return end
         quizCooldown = false
     elseif not isFreeToRunQuiz() then return end
     quizPaused = false
@@ -1960,7 +1961,11 @@ handleChatCommand = function(player: Player, message: string): boolean
         local allowed = result.allowed_commands or {}
         local lines = {}
         for _, item in ipairs(gameConfig.commands or {}) do
-            if item.enabled and table.find(allowed, item.command_key) then table.insert(lines, "."..item.command_key.." — "..tostring(item.description)) end
+            if item.enabled and table.find(allowed, item.command_key) then
+                local description = tostring(item.description)
+                if #description > 115 then description = string.sub(description, 1, 112).."..." end
+                table.insert(lines, "."..item.command_key.." — "..description)
+            end
         end
         commandReplyList(lines)
     elseif command == "admins" then

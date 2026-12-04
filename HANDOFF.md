@@ -231,4 +231,6 @@ Next steps:
   - `3aa37b4f794af9be9e1df07cddfa1a15fa06c685` — `[WEBSITE] Add per-question scoring and time limits`
 - The website README was updated to reflect the builder.
 - Validation: source and schema/RLS were inspected, and the code paths/DOM element IDs were checked against the builder implementation. A live browser sign-up/save/review/publish test was not run, and Cloudflare deployment was not triggered or confirmed.
-- Remaining builder improvements: reopen/edit existing saved drafts and make multi-step quiz/question/answer creation transactional (current save uses several authenticated Data API requests, so a failed mid-save can leave an incomplete draft that the creator may need to delete/recreate).
+- Remaining builder improvement: make multi-step quiz/question/answer creation transactional (current save uses several authenticated Data API requests, so a failed mid-save can leave an incomplete draft; edits replace the question set and can similarly be interrupted).
+
+- Follow-up commit `45e9de49825709c86af1fd68b3894a434119c403` — `[WEBSITE] Add creator quiz library and draft editing`. The builder now lists the signed-in creator's quizzes and allows reopening/editing unpublished drafts, pending submissions and rejected quizzes. Published quizzes are read-only in this builder.

@@ -162,6 +162,35 @@ The repository's earlier Roblox maintenance work brought the script to version 2
 10. Build the in-script quiz editor.
 11. Add Discord API client integration later.
 
+
+## Roblox quiz database migration — committed 2026-12-04
+
+Latest script changes:
+- `quizbot.luau` version is now `2.7.6`; `version_number.luau` returns `2.7.6`.
+- Commit `5c8b98fed84bf9e5ef6998c639e103f168b0e123`: `[MIGRATION] Load published quizzes from Kofi API`.
+- Commit `e97e3365fa670af8aa7c69fc2df42c4988714ade`: `[VERSION] Bump version number to 2.7.6`.
+- All 53 embedded quiz definitions were removed from the Luau script.
+- The script downloads the public quiz catalog from `GET /v1/quizzes?limit=100`, then retrieves each quiz's published snapshot from `GET /v1/quizzes/:id`.
+- It maps quiz category/difficulty and each question's text, points, answer text and answer IDs into the existing `categoryManager` / `question` data structures.
+- Answer IDs are shuffled in parallel with answer text so each displayed option still maps to the correct database answer ID.
+- The downloaded payload is stored in `quizbot_quiz_cache.json`. When the API is unavailable, the script falls back to this file. First launch requires network access; if one quiz detail request fails during a fresh download, the script falls back to the existing cache rather than loading an incomplete catalog.
+- Quiz-detail API responses continue to omit `is_correct`. A new `GET /v1/check-answer` endpoint validates one selected answer against the private published snapshot and returns only a boolean. The script uses it for Quiz and Kahoot correctness and to resolve the correct answer at timeout.
+- The answer-check route is a limited oracle rather than cryptographic protection: the function rate-limits all GET requests to 120 per minute per hashed IP, but a caller could test answer IDs over repeated requests. The executor client remains user-controlled.
+- Supabase Edge Function `kofi-api` is deployed ACTIVE at version 12. The route source was re-read after deployment to verify the new endpoint is present.
+- The database still has the migrated bank: 53 quizzes, 265 questions, 1,042 answers and 53 published snapshots.
+
+Validation limits:
+- GitHub source was re-fetched after the commit. The embedded bank is absent, the new API loader/cache and answer-ID-preserving shuffle are present, and the script header reads 2.7.6.
+- Supabase reports `kofi-api` ACTIVE version 12. The API endpoint was not directly HTTP-tested in this environment, and the Roblox script has not been run in an executor or live Roblox game. Do not claim in-game success.
+- No Luau interpreter/analyzer was available in the environment, so no Luau compile check was performed.
+- The script currently retrieves quizzes and checks answers, but does NOT yet submit completed player attempts to `POST /v1/attempts`. Global leaderboard and question analytics remain unpopulated until that is implemented and tested.
+
+Next steps:
+1. Test first-run download, 53-quiz load, cache creation and offline fallback inside Roblox with an executor that supports `game:HttpGet`, `isfile`, `readfile` and `writefile`.
+2. Verify question shuffling, answer correctness, timeout reveal, Quiz mode and Kahoot mode in a live game.
+3. Add completed-attempt submission to `POST /v1/attempts`, with careful handling of per-player answer histories, duplicate submissions and the API's 30 POST/minute limit.
+4. Only then verify that player stats and question analytics populate correctly.
+
 ## Working rules
 
 - Make real changes and commits when the user asks for implementation; do not claim unperformed tests.

@@ -2,14 +2,14 @@
 # How to run quizbot
 To run the script, paste this code into your preferred executor:
 ```lua
-local CustomCategoryManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/Damian-11/quizbot/master/quizbot.luau"))()
+local CustomCategoryManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau"))()
 
 --[[ Custom category template:
 local myCategory = CustomCategoryManager.New("Category Name", "easy") -- create a new "easy" category
 myCategory:Add("This is a test question?", {"Correct Answer", "Wrong Answer1", "Wrong Answer2", "Wrong Answer3"}) -- add a question
 myCategory:Add("What does the word 'Agua' mean in Spanish?", {"Water", "Milk", "Dog", "The number 5"}, 2) -- add a double point question
 
-Check out https://github.com/Damian-11/quizbot/blob/master/README.md#how-to-add-custom-categories-and-questions for more information about adding custom questions
+Check out https://github.com/DigitalizedDream/Kofi-QuizBot/blob/master/README.md#how-to-add-custom-categories-and-questions for more information about adding custom questions
 --]]
 ```
 
@@ -35,7 +35,7 @@ You will only be dealing with `categories` and `questions` while creating custom
 
 The script returns the CustomCategoryManager class, which can be used to create custom categories using the CustomCategoryManager.New() function.
 ```lua
-local CustomCategoryManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/Damian-11/quizbot/master/quizbot.luau"))()
+local CustomCategoryManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau"))()
 local spanish = CustomCategoryManager.New("Spanish", "medium") -- create a new category
 ```
 The `CustomCategoryManager.New("Category Name", "difficulty")` function will create a new category with the name and difficulty you specifed. If the category already exists, it will simply add a new quiz to the existing category.
@@ -141,7 +141,7 @@ And when sending the category list in chat:
 
 My script now looks like this:
 ```lua
-local CustomCategoryManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/Damian-11/quizbot/master/quizbot.luau"))()
+local CustomCategoryManager = loadstring(game:HttpGet("https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau"))()
 
 local birdsEasy = CustomCategoryManager.New("Birds", "easy")
 birdsEasy:Add("Which bird is known for its ability to mimic human speech?", {"Parrot", "Eagle", "Penguin", "Ostrich"})

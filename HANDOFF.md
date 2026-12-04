@@ -279,3 +279,13 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - This is a CSS/markup-only change; question creation, validation, the 50-question limit and save behavior are unchanged.
 - Commit: `90359242e7ab15be7a815534b7890ccd5f0c1692` — `[WEBSITE] Keep Add question toolbar visible while scrolling`.
 - Source inspection confirms the sticky class is on the Questions toolbar and the existing Add question handler is unchanged. A live browser/mobile scroll test and Cloudflare Worker deployment were not performed; deployment behavior remains unverified.
+
+
+## Script quiz list matches website titles — 2026-12-04
+
+- Changed the published quiz loader in `quizbot.luau` to create each script quiz entry using `quizInfo.title` instead of grouping entries by `quizInfo.category` and `quizInfo.difficulty`.
+- The script's quiz selection list now uses the same individual quiz titles shown in the website catalog (for example, `Pastriez Basics`) rather than showing only broad category labels such as `Roblox`.
+- The quiz's category and difficulty remain stored in the published database record and website; this change affects the script's selection label/grouping only.
+- Existing API loading, answer verification, point multipliers, cache behavior and question contents are unchanged.
+- Commit: `21a4c6f412ed2c7a9ba798a111a0c6a50101c21e` — `[QUIZZES] List published quizzes by website title`.
+- Source inspection confirms the loader now prefers the published title with category fallback. No Luau compiler or Roblox runtime test was available; user in-game verification is still needed.

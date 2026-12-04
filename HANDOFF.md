@@ -311,3 +311,12 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - Version bumped to 2.7.8 so the startup GitHub updater can fetch this change.
 - Existing API calculates stored points from correct answers and the published question point values. Its global points may not exactly mirror all in-game bonuses or Kahoot time-decay scoring; client-side game scoring remains separate.
 - Database/API schema did not need changes. Source and database counts were checked; live Roblox POST execution, analytics refresh, and leaderboard display still require an in-game test.
+
+
+## Startup version display — 2026-12-04
+
+- Added a console message immediately after the automatic-update handoff check: `[Kofi QuizBot] Running version 2.7.8` (the version is read from the script's embedded `VERSION` constant).
+- Because this runs after the self-update check, an outdated copy that successfully updates will return without printing its old version; the replacement prints its own version.
+- This is a console print only; it does not change gameplay, update behavior or the version number.
+- Commit: f3d2a27828cc83bea011602a8d40326af6b4a1e1 — `[VERSION] Print running script version at startup`.
+- Source-level change; no live executor/Roblox runtime test was performed.

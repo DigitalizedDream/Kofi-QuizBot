@@ -1,3 +1,14 @@
+## Rayfield official loader and UI diagnostics — 2026-12-04
+
+- Updated `quizbot.luau` from version 2.8.2 to **2.8.3**.
+- Replaced the third-party Rayfield source URL with the official Sirius loader: `https://sirius.menu/rayfield`.
+- Followed the documented load pattern but split it into explicit stages: download source, compile source, run loader, and create QuizBot window. This preserves the existing legacy Rayfield API and `CreateWindow` configuration; it does not migrate the UI to Gen2.
+- Added checks for an empty HTTP response, failed compilation and an invalid loader return value. The error notification and warning now identify the exact UI initialization stage.
+- Version file updated to 2.8.3.
+- Documentation consulted: `https://docs.sirius.menu/llms.txt`, the Rayfield overview and Getting Started / Load Rayfield page. The official docs specify `local Rayfield = loadstring(game:HttpGet('https://sirius.menu/rayfield'))()` and recommend loading only from that official URL.
+- Commits: script ce605ac4e639401fed03941ab3023b8f2cc3eb0f; version d7d61b8a42f2839764d4c3c4cb12b5099b9333c5.
+- Validation: source-level check only. No Luau compiler or live Roblox runtime is available, so the original coroutine error is not yet confirmed fixed. If it persists, the new warning identifies whether it occurs during download, compilation, loader execution, or window creation.
+
 # Kofi QuizBot — Project handoff
 
 Last updated: 2026-12-04

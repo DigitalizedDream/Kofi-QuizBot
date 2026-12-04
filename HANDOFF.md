@@ -153,12 +153,12 @@ The Roblox script is currently version 2.7.7; see the migration and performance 
 1. Verify the live Worker URL and test website-to-Supabase connectivity.
 2. Confirm Worker deployment source/repository and automatic deployment behavior.
 3. Test Astra's admin UI and admin API permissions.
-4. Complete the quiz question editor (add/edit/remove questions, answer choices, exactly one correct answer, points and time limits).
+4. Add creator-side draft management (list, reopen and edit saved drafts) and improve multi-step save transaction handling.
 5. Test signup/login, quiz draft creation, review submission, trusted publishing, public catalog, leaderboard and analytics.
 6. Inspect current Supabase schema and deployed Edge Function source; verify secrets are configured without exposing them.
 7. Harden API transactionality/idempotency and authorization before production use.
 8. Add completed-attempt submission to the API while preserving current gameplay (quiz download/cache migration is complete).
-9. Complete the website quiz question editor and implement the missing secure draft-save/update API endpoints.
+9. Add a transactional draft-save API if direct RLS-protected multi-request writes prove unreliable; current website builder saves via authenticated Supabase writes.
 10. Build the in-script quiz editor.
 11. Add Discord API client integration later.
 
@@ -213,3 +213,22 @@ Next steps:
 - Never commit secrets, service-role keys, passwords, access tokens or user credentials.
 - Do not expose private player records, raw answer histories or correct-answer flags through public endpoints.
 - Clearly distinguish completed, deployed, tested and still-pending work.
+
+
+## Website quiz builder completion — 2026-12-04
+
+- Completed the question editor UI in `website/index.html`; the previous placeholder notice was removed.
+- Added an Add question action and per-question Remove action. The editor keeps at least one question and caps quizzes at 50 questions.
+- Each question now has an editable prompt (maximum 500 characters), four editable answer choices (maximum 250 characters each), and a single correct-answer selector.
+- Added per-question points (1–100) and time limits (5–180 seconds), saved into the existing `quiz_questions.points` and `time_limit_seconds` columns.
+- Added separate actions to Save draft, Submit for review, and (for trusted creators/admins only) Publish now.
+- Drafts are inserted with `approval_status='draft'`; review submissions use `pending`; trusted publishing first saves an unpublished draft and then calls the server-side `POST /v1/quizzes/:id/publish` endpoint. The API independently checks the user's trusted/admin profile and quiz ownership before publishing.
+- Verified current RLS policies: authenticated creators can create their own draft/pending quizzes and write questions/answers only for their own unpublished quizzes. The profile query is limited to the signed-in user's own profile.
+- Supabase schema already supports points and time limits; no database migration or secret-key exposure was needed.
+- Commits:
+  - `afe25c7bf074c83ae05cfcc4a17c7b5fcaae837f` — `[WEBSITE] Complete quiz question editor and publishing actions`
+  - `25fa3d9016e756105ea81a7d81df512de10d0e6c` — `[WEBSITE] Add quiz builder validation limits`
+  - `3aa37b4f794af9be9e1df07cddfa1a15fa06c685` — `[WEBSITE] Add per-question scoring and time limits`
+- The website README was updated to reflect the builder.
+- Validation: source and schema/RLS were inspected, and the code paths/DOM element IDs were checked against the builder implementation. A live browser sign-up/save/review/publish test was not run, and Cloudflare deployment was not triggered or confirmed.
+- Remaining builder improvements: reopen/edit existing saved drafts and make multi-step quiz/question/answer creation transactional (current save uses several authenticated Data API requests, so a failed mid-save can leave an incomplete draft that the creator may need to delete/recreate).

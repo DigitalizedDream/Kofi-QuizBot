@@ -7,9 +7,9 @@ Static public website for Kofi QuizBot.
 - Worldwide leaderboard
 - Public aggregate analytics
 - Supabase Auth sign-up and login
-- Quiz builder with question and four-answer editing
-- Draft saving and review submission
-- Trusted creator publish action (server permission check)
+- Quiz builder with add/remove questions, four answer choices, one correct-answer selector, per-question points and time limits
+- Draft saving, review submission, and trusted creator/admin publishing through the server-verified API
+- Question and answer editing before submission; database row-level security restricts creator writes to their own unpublished quizzes
 
 ## Deploy with Cloudflare Pages
 Connect `DigitalizedDream/Kofi-QuizBot` using Git integration.

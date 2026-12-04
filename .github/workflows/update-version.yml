@@ -2,12 +2,14 @@ name: Update Version Number
 
 on:
   push:
-    paths:
-      - 'quizbot.luau'
-  pull_request:
+    branches:
+      - master
     paths:
       - 'quizbot.luau'
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   update-version:
@@ -17,28 +19,25 @@ jobs:
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
+
       - name: Extract version and update file
+        shell: bash
         run: |
-          # Extract version number from first line of quizbot.luau
-          VERSION=$(head -n 1 quizbot.luau | grep -o '"[^"]*"' | tail -1 | tr -d '"')
-          echo "VERSION=$VERSION" >> $GITHUB_ENV
-          
-          # Create or update version_number.luau
-          echo "return \"$VERSION\"" > version_number.luau
-          
-          # Check if there are changes to commit
-          if git diff --quiet version_number.luau; then
-            echo "No changes to version number"
-            echo "changes_detected=false" >> $GITHUB_ENV
-            exit 0
-          else
-            echo "changes_detected=true" >> $GITHUB_ENV
+          VERSION=$(sed -n '1s/^local VERSION = "\([^"]*\)".*/\1/p' quizbot.luau)
+          if [[ -z "$VERSION" ]]; then
+            echo "Could not read VERSION from the first line of quizbot.luau"
+            exit 1
           fi
-      - name: Commit changes
-        if: env.changes_detected == 'true'
-        run: |
-          git config --local user.email "github-actions@users.noreply.github.com"
-          git config --local user.name "github-actions"
+
+          printf 'return "%s"\n' "$VERSION" > version_number.luau
+
+          if git diff --quiet -- version_number.luau; then
+            echo "Version number is already up to date"
+            exit 0
+          fi
+
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
           git add version_number.luau
-          git commit -m "[VERSION] Bump version number to ${{ env.VERSION }}"
-          git push
+          git commit -m "[VERSION] Bump version number to ${VERSION}"
+          git push origin "HEAD:${GITHUB_REF_NAME}"

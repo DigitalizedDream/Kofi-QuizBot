@@ -236,3 +236,14 @@ Next steps:
 - Follow-up commit `45e9de49825709c86af1fd68b3894a434119c403` — `[WEBSITE] Add creator quiz library and draft editing`. The builder now lists the signed-in creator's quizzes and allows reopening/editing unpublished drafts, pending submissions and rejected quizzes. Published quizzes are read-only in this builder.
 
 - Final source validation after the draft-editing follow-up: the website module body parses as JavaScript; all static `$('id')` references resolve to existing DOM IDs; no duplicate HTML IDs were found. This is a source-level check, not a live browser/Cloudflare test.
+
+
+## Question points multiplier presets — 2026-12-04
+
+- Replaced the numeric question points input in the website builder with a dropdown labeled `POINTS MULTIPLIER`.
+- Quick choices: `1× — Normal points`, `2× — Double points`, `3× — Triple points`, and `5× — Five times points`.
+- The selected numeric multiplier is still saved in the existing `quiz_questions.points` column; no database migration was needed.
+- When reopening an older draft with a non-preset integer multiplier, the editor adds a temporary custom option so its saved value is not silently changed.
+- The Roblox script already loads `questionInfo.points` as the question value, announces `N× points for question` whenever the value is above 1, and applies the multiplier to correct-answer points.
+- Commit: `3c345602cee18f8738e1e73355fff0745fe7c523` — `[WEBSITE] Add quick question point multiplier choices`.
+- Validation pending final source parse.

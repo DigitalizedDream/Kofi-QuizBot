@@ -887,7 +887,7 @@ local function SendMessageIfPossible(message)
 end
 
 local function startChatListening(message: string, player: Player)
-    if gameBlacklist[player.UserId] then return end
+    if gameBlacklist[player.UserId] or quizPaused then return end
     local messageContent = string.upper(message) or ""
     if not currentQuestion or questionAnsweredBy or table.find(userCooldowns, player.Name) or table.find(blockedPlayers, player.Name) or table.find(submittedAnswer, player.Name) or (whiteListEnabled and not table.find(whiteListedplayers, player.Name)) then
         return
@@ -1088,6 +1088,7 @@ local chatConnection = textChatService.MessageReceived:Connect(function(textChat
 end)
 
 local function awaitAnswer(targetQuestion)
+    skipCurrentQuestion = false
     if not quizRunning then
         return
     end
@@ -1716,6 +1717,7 @@ local function startQuiz(category: string, force: boolean?)
         quizCooldown = false
     elseif not isFreeToRunQuiz() then return end
     quizPaused = false
+    skipCurrentQuestion = false
     SuppressBoothGameNotifications(true)
     CaptureBoothTextAndImage()
     quizRunning = true
@@ -1844,9 +1846,9 @@ local function announceAdmin(player: Player, leaving: boolean)
     local nickname = tostring(admin.nickname or player.Name)
     local username = tostring(admin.username or player.Name)
     local action = if leaving then "has left the game." else "has entered the game!"
-    Chat("✦ ADMIN NOTICE: "..nickname.." (@"..username..") "..action.." They are "..role.." at "..organisation..".", true)
+    Chat("✦ ADMIN NOTICE: "..nickname.." (@"..username..") "..action, true)
     task.wait(1.5)
-    Chat(if leaving then "Thank you for helping with Kofi QuizBot. See you next time!" else "They are here to help with QuizBot, oversee quiz sessions and keep things running smoothly.", true)
+    Chat("They are "..role.." at "..organisation..". "..(if leaving then "Thank you for supporting Kofi QuizBot!" else "They are here to help with QuizBot and oversee quiz sessions."), true)
 end
 
 players.PlayerAdded:Connect(function(player)
@@ -1858,6 +1860,7 @@ players.PlayerRemoving:Connect(function(player)
 end)
 task.spawn(function()
     refreshGameConfig()
+    for _, existingPlayer in ipairs(players:GetPlayers()) do announceAdmin(existingPlayer, false) end
     while true do task.wait(60); refreshGameConfig() end
 end)
 
@@ -1921,6 +1924,18 @@ local function commandReply(text: string)
     Chat("✦ QuizBot Admin: "..tostring(text), true)
 end
 
+local function commandReplyList(items: {string})
+    local buffer = ""
+    for _, item in ipairs(items) do
+        local candidate = if buffer == "" then item else buffer.." | "..item
+        if #candidate > 170 then
+            if buffer ~= "" then Chat("✦ QuizBot Admin: "..buffer, true); task.wait(1.3) end
+            buffer = item
+        else buffer = candidate end
+    end
+    if buffer ~= "" then Chat("✦ QuizBot Admin: "..buffer, true) end
+end
+
 handleChatCommand = function(player: Player, message: string): boolean
     if string.sub(message, 1, 1) ~= "." then return false end
     local command, argumentText = string.sub(message, 2):match("^(%S+)%s*(.*)$")
@@ -1947,18 +1962,18 @@ handleChatCommand = function(player: Player, message: string): boolean
         for _, item in ipairs(gameConfig.commands or {}) do
             if item.enabled and table.find(allowed, item.command_key) then table.insert(lines, "."..item.command_key.." — "..tostring(item.description)) end
         end
-        commandReply("Available commands: "..table.concat(lines, " | "))
+        commandReplyList(lines)
     elseif command == "admins" then
         local names = {}
         for _, item in ipairs(result.data or {}) do
             local role = type(item.role) == "table" and item.role.name or "Administrator"
             table.insert(names, tostring(item.nickname).." (@"..tostring(item.username)..") — "..role)
         end
-        commandReply(#names > 0 and table.concat(names, " | ") or "No in-game administrators are registered.")
+        if #names > 0 then commandReplyList(names) else commandReply("No in-game administrators are registered.") end
     elseif command == "blacklists" then
         local names = {}
         for _, item in ipairs(result.data or {}) do table.insert(names, tostring(item.username).." ("..tostring(item.roblox_user_id)..")") end
-        commandReply(#names > 0 and table.concat(names, " | ") or "The QuizBot blacklist is empty.")
+        if #names > 0 then commandReplyList(names) else commandReply("The QuizBot blacklist is empty.") end
     elseif command == "checkplayer" or command == "playerstats" then
         local p = result.data
         if not p then commandReply("No saved QuizBot statistics were found for that player.")
@@ -2008,8 +2023,10 @@ handleChatCommand = function(player: Player, message: string): boolean
             commandReply("Reset "..target.Name.."'s local QuizBot session data.")
         else commandReply("That player must be in this server for .resetplayer.") end
     elseif command == "clear" then
-        pointManager.ClearQuizPoints(); table.clear(quizAttemptRecords); table.clear(answeredCorrectly); table.clear(submittedAnswer)
-        commandReply("Cleared temporary current-quiz data.")
+        local behavior = result.behavior or {}
+        if behavior.clear_points ~= false then pointManager.ClearQuizPoints() end
+        if behavior.clear_answers ~= false then table.clear(quizAttemptRecords); table.clear(answeredCorrectly); table.clear(submittedAnswer) end
+        commandReply("Cleared the configured temporary current-quiz data.")
     elseif command == "clearanswers" then
         table.clear(quizAttemptRecords); table.clear(answeredCorrectly); table.clear(submittedAnswer)
         commandReply("Cleared local answer records.")
@@ -2023,7 +2040,10 @@ handleChatCommand = function(player: Player, message: string): boolean
     elseif command == "leaderboard" then
         sendLeaderboard("Server", "🏆 | ")
     elseif command == "announce" then
-        if argumentText=="" then commandReply("Usage: .announce <message>") else Chat("📢 "..argumentText, true) end
+        if argumentText=="" then commandReply("Usage: .announce <message>") else
+            local prefix = type(result.behavior) == "table" and tostring(result.behavior.prefix or "📢 ") or "📢 "
+            Chat(prefix..argumentText, true)
+        end
     elseif command == "reload" then
         commandReply(refreshGameConfig() and "Administrator, command and blacklist configuration refreshed." or "Configuration refresh failed.")
     elseif command == "version" then commandReply("Running version "..VERSION..".")

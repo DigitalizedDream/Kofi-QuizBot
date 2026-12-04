@@ -2259,8 +2259,8 @@ settingsTab:CreateInput({
     PlaceholderText = settings.sendLeaderBoardAfterQuestions,
     Callback = function(value)
         local number = tonumber(value)
-        if number and number >= 1 and number <= 100 then
-            settings.sendLeaderBoardAfterQuestions = math.floor(number)
+        if number and number >= 1 and number <= 100 and number == math.floor(number) then
+            settings.sendLeaderBoardAfterQuestions = number
             if not settings.automaticCurrentQuizLeaderboard then
                 notify("Current quiz LB is disabled", "This settings doesn't take effect while the automatic sending of the current quiz LB is diabled")
             end

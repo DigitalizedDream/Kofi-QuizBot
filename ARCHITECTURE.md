@@ -22,13 +22,17 @@
 - `POST /quizzes/:id/publish` — trusted creator or admin publishes their quiz
 - `POST /admin/quizzes/:id/review` — administrator approves or rejects a quiz
 - `POST /admin/creators/:id/trust` — administrator grants/revokes trusted creator status
+- `GET /game/config` — public display/config snapshot for the executor client (active admin display fields, command catalogue, blacklisted Roblox User IDs)
+- `GET /admin/game/config` — admin-only in-game administration configuration
+- `POST /admin/game/manage` — admin-only role, organisation, in-game admin and command-catalogue management
+- `POST /game/command` — matches Roblox User ID + username, checks role permissions and executes supported QuizBot actions
 
 The deployed function currently rate-limits requests per hashed client IP: 120 GET requests or 30 POST requests per 60 seconds. Raw IP addresses are not stored. The function has `verify_jwt=false` because its public read routes are intentionally callable by Roblox clients and the website; protected creator/admin routes perform their own user-JWT checks. The Edge Function uses a server-side Supabase secret. Never put a service-role/secret key in website or Roblox code.
 
 The `/check-answer` route exists so the Roblox script can preserve its live chat gameplay without downloading correct-answer flags. It checks a single chosen answer ID and returns only whether that choice is correct. It is still an answer-checking oracle: a determined caller could test multiple options, subject to API rate limits. Do not treat the private answer key as cryptographically inaccessible from a fully user-controlled executor client.
 
 ## Roblox script quiz migration
-- Script version: `2.7.7`
+- Script version: `2.8.1`
 - Built-in quiz definitions were removed from `quizbot.luau`.
 - At startup, the script requests `GET /quizzes/bulk?limit=100`, which returns approved public quiz snapshots in one HTTP response. The Edge Function makes the database queries server-side and strips private correct-answer flags.
 - Question text, points, answer text and answer IDs are mapped into the existing category/question objects. Answer IDs are shuffled alongside answer text.
@@ -63,3 +67,16 @@ Roblox executor code is client-controlled. A client can alter or forge submitted
 
 ## Website hosting setup
 The user has supplied the Cloudflare Worker hostname and URL above. Do not assume this is a Pages project or that it is connected to GitHub. Verify the Cloudflare dashboard's Worker deployment source before documenting automatic deployments.
+
+
+## In-game chat administration
+- Website Admin Panel is visible only to website profiles with `role='admin'`.
+- Database migration: `20261204194658_add_game_admin_and_command_system`.
+- New private/RLS-protected tables: `game_admin_roles`, `game_organisations`, `game_admins`, `game_command_catalog`, `game_blacklist`. RLS is enabled and direct anon/authenticated privileges are revoked.
+- The API is ACTIVE at version 19.
+- Script version is 2.8.1 and supports 29 dot-prefix commands. Each role has an `allowed_commands` list; each command has editable description, usage, enabled state and JSON behaviour settings.
+- Persistent blacklist is keyed by numeric Roblox User ID. Client script fetches IDs from `GET /game/config`, refreshes every 60 seconds and after local blacklist changes, and ignores blacklisted players in answer matching.
+- Roblox chat announcements use normal TextChatService SendAsync; Roblox filtering is not bypassed.
+- Security limitation: this is an executor/client implementation, not server-authoritative. The API checks the submitted User ID and username against the saved pair, but an altered client can forge both. Quiz control actions affect the client running the script only; the blacklist is cooperative client enforcement, not a game-server kick/ban.
+- No role, organisation or Roblox in-game admin was seeded. Astra must create them in the Admin Panel and assign the correct Roblox User ID.
+- No Roblox/Luau runtime test has been performed. Website module JavaScript syntax, DOM references and API deployment status were source-checked.

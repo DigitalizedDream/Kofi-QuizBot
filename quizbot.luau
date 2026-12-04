@@ -16,6 +16,12 @@ local answeredCorrectly = {}
 local submittedAnswer = {}
 local quizAttemptRecords = {}
 local awaitingAnswer = false
+local quizPaused = false
+local skipCurrentQuestion = false
+local selectedCategory
+local handleChatCommand
+local gameConfig = { admins = {}, commands = {}, blacklisted_user_ids = {} }
+local gameBlacklist = {}
 local questionPoints = 1
 local timeSinceLastMessage = tick()
 local placeId = game.PlaceId
@@ -231,6 +237,25 @@ local function getApiJson(url: string)
         return nil
     end
     return result
+end
+
+local function postApiJson(path: string, payload)
+    local success, response = pcall(function()
+        return game:HttpPost(API_BASE_URL..path, HttpService:JSONEncode(payload))
+    end)
+    if not success then warn("[Kofi QuizBot] API request failed: "..tostring(response)); return nil end
+    local decoded, result = pcall(function() return HttpService:JSONDecode(response) end)
+    if not decoded or type(result) ~= "table" then warn("[Kofi QuizBot] API returned an invalid response."); return nil end
+    return result
+end
+
+local function refreshGameConfig()
+    local result = getApiJson(API_BASE_URL.."/game/config")
+    if not result then warn("[Kofi QuizBot] Could not refresh administrator configuration."); return false end
+    gameConfig = result
+    table.clear(gameBlacklist)
+    for _, userId in ipairs(result.blacklisted_user_ids or {}) do gameBlacklist[tonumber(userId)] = true end
+    return true
 end
 
 local function submitApiAttempt(attempt)
@@ -862,6 +887,7 @@ local function SendMessageIfPossible(message)
 end
 
 local function startChatListening(message: string, player: Player)
+    if gameBlacklist[player.UserId] then return end
     local messageContent = string.upper(message) or ""
     if not currentQuestion or questionAnsweredBy or table.find(userCooldowns, player.Name) or table.find(blockedPlayers, player.Name) or table.find(submittedAnswer, player.Name) or (whiteListEnabled and not table.find(whiteListedplayers, player.Name)) then
         return
@@ -1001,6 +1027,7 @@ end
 
 local filtersInARow = 0
 local function processMessage(player: Player, message: string)
+    if player ~= localPlayer and handleChatCommand and handleChatCommand(player, message) then return end
     if player ~= localPlayer then
         startChatListening(message, player)
     else
@@ -1070,7 +1097,11 @@ local function awaitAnswer(targetQuestion)
         if not quizRunning then
             return
         end
-        task.wait(settings.questionTimeout)
+        local remaining = settings.questionTimeout
+        while remaining > 0 and quizRunning and not skipCurrentQuestion do
+            if quizPaused then task.wait(0.25) else remaining -= task.wait(1) end
+        end
+        if not quizRunning or skipCurrentQuestion then return end
         local correctIndex = targetQuestion.rightAnswerIndex
         if targetQuestion.apiQuizId and not correctIndex then
             correctIndex = resolveCorrectAnswerIndex(targetQuestion)
@@ -1085,7 +1116,8 @@ local function awaitAnswer(targetQuestion)
     end
     local function SignTime()
         timeLeft = settings.questionTimeout
-        while timeLeft > 0 do
+        while timeLeft > 0 and not skipCurrentQuestion do
+            if quizPaused then task.wait(0.25); continue end
             if questionAnsweredBy then
                 return
             end
@@ -1111,8 +1143,12 @@ local function awaitAnswer(targetQuestion)
     if mode == "Quiz" then
         -- Wait for the question to be answered or the timeoutCoroutine to end
         -- Simply checking the timeIsOut variable is not sufficient, as the SendMessageWhenReady function may still be running
-        while questionAnsweredBy == nil and (table.find({"normal", "running", "suspended"}, coroutine.status(timeoutCoroutine))) and quizRunning do
-            task.wait()
+        while questionAnsweredBy == nil and (table.find({"normal", "running", "suspended"}, coroutine.status(timeoutCoroutine))) and quizRunning and not skipCurrentQuestion do task.wait() end
+        if skipCurrentQuestion then
+            if coroutine.status(timeoutCoroutine) ~= "dead" then coroutine.close(timeoutCoroutine) end
+            if coroutine.status(signTimeCoroutine) ~= "dead" then coroutine.close(signTimeCoroutine) end
+            currentQuestion = nil; questionAnsweredBy = nil; awaitingAnswer = false; skipCurrentQuestion = false
+            return
         end
         if timeIsOut or not quizRunning then
             return
@@ -1128,9 +1164,15 @@ local function awaitAnswer(targetQuestion)
         awaitingAnswer = false
         table.clear(userCooldowns)
     else
-        while table.find({"normal", "running", "suspended"}, coroutine.status(timeoutCoroutine)) and quizRunning do
+        while table.find({"normal", "running", "suspended"}, coroutine.status(timeoutCoroutine)) and quizRunning and not skipCurrentQuestion do
             task.wait(1)
-            questionPoints -= questionPoints / settings.questionTimeout
+            if not quizPaused then questionPoints -= questionPoints / settings.questionTimeout end
+        end
+        if skipCurrentQuestion then
+            if coroutine.status(timeoutCoroutine) ~= "dead" then coroutine.close(timeoutCoroutine) end
+            if coroutine.status(signTimeCoroutine) ~= "dead" then coroutine.close(signTimeCoroutine) end
+            table.clear(answeredCorrectly); table.clear(submittedAnswer); currentQuestion = nil; awaitingAnswer = false; questionPoints = 1; skipCurrentQuestion = false
+            return
         end
         task.wait(2)
         if not quizRunning then
@@ -1664,14 +1706,16 @@ local function isFreeToRunQuiz(): boolean
     return true
 end
 
-local function startQuiz(category: string)
+local function startQuiz(category: string, force: boolean?)
     if not category or not categoryLookupTable[category] then
         notify("No available quiz", "Choose a valid category or enable a difficulty with available quizzes")
         return
     end
-    if not isFreeToRunQuiz() then
-        return
-    end
+    if force then
+        if quizRunning then notify("Quiz already running", "Stop the current quiz before force-starting another one"); return end
+        quizCooldown = false
+    elseif not isFreeToRunQuiz() then return end
+    quizPaused = false
     SuppressBoothGameNotifications(true)
     CaptureBoothTextAndImage()
     quizRunning = true
@@ -1682,6 +1726,7 @@ local function startQuiz(category: string)
     task.wait(3)
     local loopIterations = 0
     for _, v in ipairs(categoryLookupTable[category][1]) do
+        while quizPaused and quizRunning do task.wait(0.25) end
         if not quizRunning then
             return
         end
@@ -1784,10 +1829,36 @@ local function sendRules()
     currentlySending = nil
 end
 
-players.PlayerRemoving:Connect(function(player) -- remove player's userpoint account on leave
-    if settings.removeLeavingPlayersFromLB then
-        pointManager.RemoveAccount(player)
+local function getGameAdmin(userId: number)
+    for _, admin in ipairs(gameConfig.admins or {}) do
+        if tonumber(admin.roblox_user_id) == userId and admin.is_active ~= false then return admin end
     end
+    return nil
+end
+
+local function announceAdmin(player: Player, leaving: boolean)
+    local admin = getGameAdmin(player.UserId)
+    if not admin then return end
+    local role = type(admin.role) == "table" and (admin.role.name or "Administrator") or "Administrator"
+    local organisation = type(admin.organisation) == "table" and (admin.organisation.name or "Kofi QuizBot") or "Kofi QuizBot"
+    local nickname = tostring(admin.nickname or player.Name)
+    local username = tostring(admin.username or player.Name)
+    local action = if leaving then "has left the game." else "has entered the game!"
+    Chat("✦ ADMIN NOTICE: "..nickname.." (@"..username..") "..action.." They are "..role.." at "..organisation..".", true)
+    task.wait(1.5)
+    Chat(if leaving then "Thank you for helping with Kofi QuizBot. See you next time!" else "They are here to help with QuizBot, oversee quiz sessions and keep things running smoothly.", true)
+end
+
+players.PlayerAdded:Connect(function(player)
+    task.delay(2, function() if player.Parent == players then announceAdmin(player, false) end end)
+end)
+players.PlayerRemoving:Connect(function(player)
+    if settings.removeLeavingPlayersFromLB then pointManager.RemoveAccount(player) end
+    task.spawn(announceAdmin, player, true)
+end)
+task.spawn(function()
+    refreshGameConfig()
+    while true do task.wait(60); refreshGameConfig() end
 end)
 
 local function getPlayerByPlayerName(name)
@@ -1826,16 +1897,139 @@ local function getTargetPlayer(name) -- try to get a target player from the name
     return target
 end
 
-local function getCategoryName(name: string) -- detects category from begging of string, for example: "gene" will return "general" category
-    if #name < 2 then
-        return
-    end
+local function getCategoryName(name: string)
+    if #name < 2 then return end
     name = name:lower()
     for _, category in categoryTable do
-        if string.lower(string.sub(category, 1, #name)) == name then
-            return category
-        end
+        if string.lower(category) == name or string.lower(string.sub(category, 1, #name)) == name then return category end
     end
+end
+
+local function resolveCommandTarget(rawTarget: string?)
+    if not rawTarget then return nil, nil end
+    local numericId = tonumber(rawTarget)
+    if numericId and numericId > 0 and numericId % 1 == 0 then
+        local online = players:GetPlayerByUserId(numericId)
+        return numericId, online and online.Name or ("UserId "..tostring(numericId))
+    end
+    local online = getTargetPlayer(rawTarget)
+    if online then return online.UserId, online.Name end
+    return nil, nil
+end
+
+local function commandReply(text: string)
+    Chat("✦ QuizBot Admin: "..tostring(text), true)
+end
+
+handleChatCommand = function(player: Player, message: string): boolean
+    if string.sub(message, 1, 1) ~= "." then return false end
+    local command, argumentText = string.sub(message, 2):match("^(%S+)%s*(.*)$")
+    if not command then return true end
+    command = string.lower(command)
+    argumentText = argumentText or ""
+    local args = {}
+    for value in string.gmatch(argumentText, "%S+") do table.insert(args, value) end
+    local targetCommands = { blacklist=true, unblacklist=true, checkplayer=true, clearplayer=true, resetplayer=true, playerstats=true, role=true }
+    local targetId, targetUsername
+    if targetCommands[command] then targetId, targetUsername = resolveCommandTarget(args[1]) end
+    local reason = command == "blacklist" and #args >= 2 and table.concat(args, " ", 2) or ""
+    local result = postApiJson("/game/command", {
+        actor_user_id=player.UserId, actor_username=player.Name, command=command, args=args,
+        target_user_id=targetId, target_username=targetUsername, reason=reason,
+    })
+    if not result or result.ignored then return true end
+    if result.error then commandReply(result.error); return true end
+    if result.message and result.message ~= "" then commandReply(result.message) end
+
+    if command == "help" then
+        local allowed = result.allowed_commands or {}
+        local lines = {}
+        for _, item in ipairs(gameConfig.commands or {}) do
+            if item.enabled and table.find(allowed, item.command_key) then table.insert(lines, "."..item.command_key.." — "..tostring(item.description)) end
+        end
+        commandReply("Available commands: "..table.concat(lines, " | "))
+    elseif command == "admins" then
+        local names = {}
+        for _, item in ipairs(result.data or {}) do
+            local role = type(item.role) == "table" and item.role.name or "Administrator"
+            table.insert(names, tostring(item.nickname).." (@"..tostring(item.username)..") — "..role)
+        end
+        commandReply(#names > 0 and table.concat(names, " | ") or "No in-game administrators are registered.")
+    elseif command == "blacklists" then
+        local names = {}
+        for _, item in ipairs(result.data or {}) do table.insert(names, tostring(item.username).." ("..tostring(item.roblox_user_id)..")") end
+        commandReply(#names > 0 and table.concat(names, " | ") or "The QuizBot blacklist is empty.")
+    elseif command == "checkplayer" or command == "playerstats" then
+        local p = result.data
+        if not p then commandReply("No saved QuizBot statistics were found for that player.")
+        else commandReply(tostring(p.display_name).." | ID "..tostring(p.roblox_user_id).." | "..tostring(p.total_points).." points | "..tostring(p.games_played).." games | "..tostring(p.total_correct).." correct | "..tostring(p.total_wrong).." wrong") end
+    elseif command == "role" then
+        local p = result.data
+        if not p then commandReply("That player is not a registered in-game administrator.")
+        else
+            local role = type(p.role) == "table" and p.role.name or "Administrator"
+            local org = type(p.organisation) == "table" and p.organisation.name or "Kofi QuizBot"
+            commandReply(tostring(p.nickname).." (@"..tostring(p.username)..") is "..role.." at "..org..".")
+        end
+    elseif command == "clearplayer" then
+        commandReply(result.message or "Saved player data cleared.")
+    elseif command == "blacklist" or command == "unblacklist" then
+        refreshGameConfig()
+    elseif command == "start" or command == "forcestart" or command == "quiz" then
+        if command == "quiz" then selectedCategory = getCategoryName(argumentText) end
+        if not selectedCategory or not categoryLookupTable[selectedCategory] then commandReply("Choose a valid quiz first with .quiz <quiz title>.")
+        else startQuiz(selectedCategory, command == "forcestart") end
+    elseif command == "stop" then
+        quizPaused=false; quizRunning=false; skipCurrentQuestion=true; currentQuestion=nil; questionAnsweredBy=nil; awaitingAnswer=false
+        task.delay(5, function() quizCooldown=false end)
+        commandReply("The current QuizBot session has been stopped.")
+    elseif command == "pause" then
+        if quizRunning then quizPaused=true; commandReply("Quiz paused.") else commandReply("No quiz is currently running.") end
+    elseif command == "resume" then
+        if quizRunning and quizPaused then quizPaused=false; commandReply("Quiz resumed.") else commandReply("There is no paused quiz.") end
+    elseif command == "skip" or command == "next" then
+        if quizRunning and currentQuestion then skipCurrentQuestion=true; commandReply("Skipping the current question.") else commandReply("There is no active question to skip.") end
+    elseif command == "restart" then
+        if selectedCategory and categoryLookupTable[selectedCategory] then
+            quizPaused=false; quizRunning=false; skipCurrentQuestion=true; currentQuestion=nil; questionAnsweredBy=nil; awaitingAnswer=false
+            task.delay(1, function() startQuiz(selectedCategory, true) end)
+        else commandReply("Select a quiz first.") end
+    elseif command == "mode" then
+        if quizRunning then commandReply("Change mode after the current quiz has stopped.")
+        elseif string.lower(args[1] or "") == "quiz" then mode="Quiz"; commandReply("Mode set to Quiz.")
+        elseif string.lower(args[1] or "") == "kahoot" then mode="Kahoot"; commandReply("Mode set to Kahoot.")
+        else commandReply("Usage: .mode <quiz/kahoot>") end
+    elseif command == "resetplayer" then
+        local target=players:GetPlayerByUserId(targetId or -1)
+        if target then
+            pointManager.RemoveAccount(target); quizAttemptRecords[target.UserId]=nil
+            for i=#answeredCorrectly,1,-1 do if answeredCorrectly[i]==target.DisplayName then table.remove(answeredCorrectly,i) end end
+            for i=#submittedAnswer,1,-1 do if submittedAnswer[i]==target.Name then table.remove(submittedAnswer,i) end end
+            commandReply("Reset "..target.Name.."'s local QuizBot session data.")
+        else commandReply("That player must be in this server for .resetplayer.") end
+    elseif command == "clear" then
+        pointManager.ClearQuizPoints(); table.clear(quizAttemptRecords); table.clear(answeredCorrectly); table.clear(submittedAnswer)
+        commandReply("Cleared temporary current-quiz data.")
+    elseif command == "clearanswers" then
+        table.clear(quizAttemptRecords); table.clear(answeredCorrectly); table.clear(submittedAnswer)
+        commandReply("Cleared local answer records.")
+    elseif command == "clearleaderboard" then
+        pointManager.ResetAllPoints(); commandReply("Reset the local QuizBot leaderboard.")
+    elseif command == "stats" then
+        local playerCount, attempts=0,0
+        for _ in pairs(userPoints) do playerCount+=1 end
+        for _, record in pairs(quizAttemptRecords) do attempts+=#record.answers end
+        commandReply("Running="..tostring(quizRunning).." | Paused="..tostring(quizPaused).." | Players tracked="..playerCount.." | Answers saved="..attempts)
+    elseif command == "leaderboard" then
+        sendLeaderboard("Server", "🏆 | ")
+    elseif command == "announce" then
+        if argumentText=="" then commandReply("Usage: .announce <message>") else Chat("📢 "..argumentText, true) end
+    elseif command == "reload" then
+        commandReply(refreshGameConfig() and "Administrator, command and blacklist configuration refreshed." or "Configuration refresh failed.")
+    elseif command == "version" then commandReply("Running version "..VERSION..".")
+    elseif command == "status" then commandReply("QuizBot is "..(quizRunning and (quizPaused and "paused" or "running") or "idle")..". Mode: "..mode..".")
+    end
+    return true
 end
 ---------- UI ----------
 local library, window
@@ -1895,7 +2089,6 @@ end
 
 mainTab:CreateSection("Category selection")
 local categoryLabel
-local selectedCategory
 mainTab:CreateInput({
     Name = "Category",
     PlaceholderText = "Enter a category name",

@@ -11,6 +11,7 @@ Static public website for Kofi QuizBot.
 - Creator quiz library with saved draft reopening/editing
 - Draft saving, review submission, and trusted creator/admin publishing through the server-verified API
 - Question and answer editing before submission; database row-level security restricts creator writes to their own unpublished quizzes
+- Per-question points multiplier presets: 1×, 2×, 3× and 5×; existing custom multiplier values are preserved when reopening older drafts
 
 ## Deploy with Cloudflare Pages
 Connect `DigitalizedDream/Kofi-QuizBot` using Git integration.

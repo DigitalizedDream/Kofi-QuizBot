@@ -1,4 +1,4 @@
-local VERSION = "2.7.3"
+local VERSION = "2.7.4"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -131,7 +131,7 @@ end
 setgenv("QUIZBOT_RUNNING", true)
 
 local function copyLatestScript() -- copies latest loadstring version of the script to clipboard
-    setclipboard('loadstring(game:HttpGet("https://raw.githubusercontent.com/Damian-11/quizbot/master/quizbot.luau", true))()')
+    setclipboard('loadstring(game:HttpGet("https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau", true))()')
     notify("Script copied", "The latest version of quizbot has been copied to your clipboard")
 end
 
@@ -155,7 +155,7 @@ local function getDataFileValue(key: string): dataValueType?
 end
 
 -- check if running latest version from GitHub
-local LATEST_VERSION_URL = "https://raw.githubusercontent.com/Damian-11/quizbot/master/version_number.luau"
+local LATEST_VERSION_URL = "https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/version_number.luau"
 local success, LATEST_VERSION: string = pcall(function()
     return loadstring(game:HttpGet(LATEST_VERSION_URL))() -- this returns a string, such as "2.5.7"
 end)
@@ -556,9 +556,7 @@ function pointManager.NewAccount(player)
 end
 
 function pointManager.AddPoints(player, points: number, type: string)
-    if not points or not tonumber(points) then
-        points = 1
-    end
+    points = tonumber(points) or 1
     if not type then
         type = "All"
     end
@@ -688,9 +686,14 @@ local function startChatListening(message: string, player: Player)
             if awaitingAnswer then
                 SendMessageIfPossible("❌ | "..player.DisplayName.." wrong answer. Try again in "..tostring(settings.userCooldown).." seconds.")
             end
-            table.insert(userCooldowns, player.Name)
+            if not table.find(userCooldowns, player.Name) then
+                table.insert(userCooldowns, player.Name)
+            end
             task.delay(settings.userCooldown, function()
-                table.remove(userCooldowns, table.find(userCooldowns, player.Name))
+                local cooldownIndex = table.find(userCooldowns, player.Name)
+                if cooldownIndex then
+                    table.remove(userCooldowns, cooldownIndex)
+                end
             end)
         elseif mode == "Kahoot" then
             table.insert(submittedAnswer, player.Name)
@@ -1396,7 +1399,7 @@ local function UpdateCategory(categoryName: string) -- reindexes the specified c
     UpdateCategoryTable(categoryName, difficulties)
 end
 
-local numberOfCategoriesPerDifficulty: { number } = {}
+local numberOfCategoriesPerDifficulty: { [string]: number } = {}
 for categoryName, category in categoryLookupTable do -- find how many categories are in each difficulty group. Needed so autoplay knows when it's out of categories
     if not numberOfCategoriesPerDifficulty[category[2]] then
         numberOfCategoriesPerDifficulty[category[2]] = 1
@@ -1420,16 +1423,17 @@ function CustomCategoryManager.New(categoryName: string, difficulty: string?)
         else
             difficulty = string.lower(difficulty)
         end
-        -- if brand new category is added, add it to the filter dropdown
+        -- Register new difficulties once, then count every quiz added to that difficulty.
         if not numberOfCategoriesPerDifficulty[difficulty] or numberOfCategoriesPerDifficulty[difficulty] == 0 then
-            numberOfCategoriesPerDifficulty[difficulty] = 1
+            numberOfCategoriesPerDifficulty[difficulty] = 0
             if difficulty == "" then
-                 table.insert(autoplayFilterDifficulties, "missing difficulty")
+                table.insert(autoplayFilterDifficulties, "missing difficulty")
             else
                 table.insert(autoplayFilterDifficulties, difficulty)
             end
             autoplayFilterDropdown:Refresh(autoplayFilterDifficulties)
         end
+        numberOfCategoriesPerDifficulty[difficulty] += 1
         -- If a category with the same name already exists, use the existing name
         for name, _ in categories.categoryList do
             if string.lower(name) == string.lower(categoryName) then

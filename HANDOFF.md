@@ -66,10 +66,23 @@ Next website tasks:
 - PostgreSQL version last checked: 17.12.0.002
 - Never put a service-role/secret key in website or Roblox code. Keep server secrets in Supabase Edge Function secrets.
 - All inspected public tables had RLS enabled on 2026-12-04.
-- The database currently contains one profile (Astra) and zero quizzes, quiz questions, player stats, quiz attempts or answer events.
+- The database contains one profile (Astra). The original built-in quiz bank has now been migrated (see the migration section below); player stats, quiz attempts and answer events were still empty immediately after migration.
 - The database has the existing platform tables plus:
   - `api_rate_limits`: hashed client-IP rate-limit buckets; raw IPs are not stored.
   - `quiz_versions`: immutable published quiz snapshots containing private answer keys.
+
+### Built-in quiz migration — completed 2026-12-04
+
+- Source: the `--- Questions ---` built-in definitions in `quizbot.luau` version `2.7.5` on `master`.
+- Imported **53 separate quiz sets**, **265 questions**, and **1,042 answer options**.
+- Preserved category, difficulty, question order, answer-option order, and question point values.
+- In the legacy script, `question.New` initializes `rightAnswerIndex = 1`; the optional third `Add` argument is the point value, not the correct-answer index. Migration therefore correctly marks the first listed answer as correct for every question.
+- Legacy default question timeout is 10 seconds; migrated questions use `time_limit_seconds = 10`.
+- Each quiz has an immutable version-1 snapshot in `quiz_versions`; these snapshots retain the correct-answer flags for server-side scoring.
+- All 53 imported quizzes are set to `visibility = 'public'`, `approval_status = 'approved'`, `version = 1`, `published_version = 1`, authored by Astra's admin profile. These are the platform's original built-in/official quizzes, published by the administrator rather than treated as community submissions.
+- Idempotency marker in quiz slugs: `builtin-v275-`.
+- Post-import verification on 2026-12-04 confirmed 53 quizzes, 265 questions, 1,042 answers, 53 published versions, 53 public+approved quizzes, zero questions with invalid answer counts, zero questions with other than exactly one correct answer, and zero snapshot/question-count mismatches.
+- No player stats, quiz attempts or answer events were created by this import.
 - Rate-limit RPC: `consume_api_rate_limit`, restricted to service_role.
 - Question analytics RPC: `get_public_question_analytics`, restricted to service_role.
 - Player-stat update RPC: `increment_player_stats`, restricted to service_role.
@@ -144,8 +157,8 @@ The repository's earlier Roblox maintenance work brought the script to version 2
 5. Test signup/login, quiz draft creation, review submission, trusted publishing, public catalog, leaderboard and analytics.
 6. Inspect current Supabase schema and deployed Edge Function source; verify secrets are configured without exposing them.
 7. Harden API transactionality/idempotency and authorization before production use.
-8. Migrate existing built-in Roblox questions into the database in a controlled format.
-9. Update Roblox script to fetch/cache published quizzes and submit attempts to the API while preserving current gameplay.
+8. Update Roblox script to fetch/cache the migrated published quizzes and submit attempts to the API while preserving current gameplay.
+9. Complete the website quiz question editor and implement the missing secure draft-save/update API endpoints.
 10. Build the in-script quiz editor.
 11. Add Discord API client integration later.
 

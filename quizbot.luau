@@ -1,4 +1,4 @@
-local VERSION = "2.7.4"
+local VERSION = "2.7.5"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -1685,6 +1685,9 @@ local function isFreeToRunQuiz(): boolean
     elseif quizCooldown then
         notify("Cooldown active", "Try again in a few seconds")
         return false
+    elseif currentlySending then
+        notify("Another message is being sent", "Wait for the current category list, rules or leaderboard to finish")
+        return false
     end
     return true
 end
@@ -1705,7 +1708,7 @@ local function startQuiz(category: string)
     UpdateBoothgameTexts(category)
     task.wait(3)
     local loopIterations = 0
-    for _, v in pairs(categoryLookupTable[category][1]) do
+    for _, v in ipairs(categoryLookupTable[category][1]) do
         if not quizRunning then
             return
         end

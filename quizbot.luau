@@ -14,6 +14,7 @@ local whiteListedplayers = {}
 local mode = "Quiz"
 local answeredCorrectly = {}
 local submittedAnswer = {}
+local quizAttemptRecords = {}
 local awaitingAnswer = false
 local questionPoints = 1
 local timeSinceLastMessage = tick()
@@ -230,6 +231,89 @@ local function getApiJson(url: string)
         return nil
     end
     return result
+end
+
+local function submitApiAttempt(attempt)
+    local success, response = pcall(function()
+        local body = HttpService:JSONEncode(attempt)
+        return game:HttpPost(API_BASE_URL.."/attempts", body)
+    end)
+    if not success then
+        warn("quizbot stats error | Attempt upload failed: "..tostring(response))
+        return false
+    end
+
+    local decodedSuccess, result = pcall(function()
+        return HttpService:JSONDecode(response)
+    end)
+    if not decodedSuccess or type(result) ~= "table" or result.success ~= true then
+        warn("quizbot stats error | API rejected attempt: "..tostring(response))
+        return false
+    end
+    return true
+end
+
+local function recordApiAnswer(player: Player, questionObject, answerIndex: number)
+    local answerId = questionObject.answerIds and questionObject.answerIds[answerIndex]
+    if not answerId or not questionObject.apiQuizId or not questionObject.apiQuestionId then
+        return
+    end
+
+    local userId = player.UserId
+    local record = quizAttemptRecords[userId]
+    if not record then
+        record = {
+            roblox_user_id = userId,
+            display_name = player.DisplayName,
+            quiz_id = questionObject.apiQuizId,
+            quiz_version = questionObject.apiQuizVersion,
+            answers = {},
+            answer_indexes = {},
+        }
+        quizAttemptRecords[userId] = record
+    end
+
+    if record.quiz_id ~= questionObject.apiQuizId or record.quiz_version ~= questionObject.apiQuizVersion then
+        return
+    end
+
+    local responseTime = math.max(0, math.floor(((tick() - (questionObject.startedAt or tick())) * 1000) + 0.5))
+    local answerEntry = {
+        question_id = questionObject.apiQuestionId,
+        answer_id = answerId,
+        response_time_ms = math.min(responseTime, 300000),
+    }
+    local existingIndex = record.answer_indexes[questionObject.apiQuestionId]
+    if existingIndex then
+        record.answers[existingIndex] = answerEntry
+    else
+        table.insert(record.answers, answerEntry)
+        record.answer_indexes[questionObject.apiQuestionId] = #record.answers
+    end
+end
+
+local function publishQuizAttempts()
+    local submittedCount = 0
+    local failedCount = 0
+
+    for _, record in pairs(quizAttemptRecords) do
+        record.answer_indexes = nil
+        if #record.answers > 0 then
+            if submitApiAttempt(record) then
+                submittedCount += 1
+            else
+                failedCount += 1
+            end
+        end
+    end
+
+    table.clear(quizAttemptRecords)
+    if submittedCount > 0 then
+        print("[Kofi QuizBot] Published "..submittedCount.." player quiz attempt(s) to global stats.")
+    end
+    if failedCount > 0 then
+        notify("Some stats could not be published", failedCount.." player attempt(s) failed to upload. Check the executor console.")
+    end
 end
 
 local function checkApiAnswer(questionObject, answerIndex: number): boolean?
@@ -545,6 +629,7 @@ function question:Ask(): boolean
     questionAnsweredBy = nil
     UpdateBoothgameTexts(self.mainQuestion, true)
     currentQuestion = self
+    self.startedAt = tick()
     questionPoints = self.value
     mainQuestionSent = true
     SendMessageWhenReady("🎙️ | "..self.mainQuestion, true)
@@ -864,6 +949,13 @@ local function startChatListening(message: string, player: Player)
         else
             isCorrect = matchingLetter == currentQuestion.rightAnswer
                 or matchAnswer == currentQuestion.answers[currentQuestion.rightAnswerIndex]
+        end
+
+        if currentQuestion.apiQuizId then
+            -- Keep the player's latest choice for this question. In Quiz mode, a
+            -- player may retry after a wrong answer; the final choice is what gets
+            -- included in their attempt. Kahoot already locks the first choice.
+            recordApiAnswer(player, currentQuestion, selectedAnswerIndex)
         end
 
         if isCorrect then
@@ -1580,6 +1672,7 @@ local function startQuiz(category: string)
     SuppressBoothGameNotifications(true)
     CaptureBoothTextAndImage()
     quizRunning = true
+    table.clear(quizAttemptRecords)
     pointManager.ClearQuizPoints()
     Chat('🚀 | Initiating "'..category..'" quiz...')
     UpdateBoothgameTexts(category)
@@ -1611,6 +1704,10 @@ local function startQuiz(category: string)
         end
     end
     task.wait(2)
+    -- Publish each participant's answers for this published database quiz.
+    -- The API validates question/answer IDs against the immutable quiz version.
+    publishQuizAttempts()
+
     if loopIterations ~= 0 and settings.automaticLeaderboards and settings.automaticCurrentQuizLeaderboard then
         sendLeaderboard("Current quiz", "📜 | ")
     end

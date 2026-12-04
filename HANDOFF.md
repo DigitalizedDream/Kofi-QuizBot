@@ -247,3 +247,26 @@ Next steps:
 - The Roblox script already loads `questionInfo.points` as the question value, announces `N× points for question` whenever the value is above 1, and applies the multiplier to correct-answer points.
 - Commit: `3c345602cee18f8738e1e73355fff0745fe7c523` — `[WEBSITE] Add quick question point multiplier choices`.
 - Validation: website module JavaScript parses; no duplicate HTML IDs or missing static DOM references; dropdown presets and numeric serialization were confirmed in source.
+
+
+## Pre-made quiz additions — 2026-12-04
+
+Completed every item previously listed in `to-be-made` and imported the quizzes into the Kofi QuizBot Supabase database as official public quizzes authored by Astra (admin):
+
+- `History of Food — Easy` (category: History of Food, difficulty: easy)
+- `History of Food — Medium` (category: History of Food, difficulty: medium)
+- `History of Food — Medium 2` (category: History of Food, difficulty: medium)
+- `History of Food — Hard` (category: History of Food, difficulty: hard)
+- `Guess the Cute Animals! — Easy` (category: Cute Animals, difficulty: easy)
+
+Quiz style follows the existing pre-made bank: five concise multiple-choice questions per quiz, four answer choices per question, one correct answer, 10-second timer, 1 point for the first four questions and 2 points for the fifth. Correct answers are stored in the private database and immutable version-1 published snapshots; public quiz payloads continue to omit correctness flags.
+
+Database verification after insertion:
+- 5 new quizzes, 25 questions and 100 answer options.
+- All five quizzes are `visibility='public'`, `approval_status='approved'`, `version=1`, `published_version=1`.
+- Every question has exactly four answers and exactly one correct answer.
+- Each quiz has one version-1 snapshot with five questions; snapshot question text matches the live question rows.
+- No schema changes were required.
+- The completed entries were removed from `to-be-made`; the file remains as an empty future-work list.
+
+The database changes were executed and verified. Live website/Cloudflare refresh and in-game Roblox loading were not tested in this session; the quizzes should be available through the existing public quiz API after the website/client refreshes its catalog.

@@ -1,4 +1,4 @@
-local VERSION = "2.8.1"
+local VERSION = "2.8.2"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -1842,7 +1842,10 @@ end
 local function announceAdmin(player: Player, leaving: boolean)
     local admin = getGameAdmin(player.UserId)
     if not admin then return end
-    local role = type(admin.role) == "table" and (admin.role.name or "Administrator") or "Administrator"
+    local roleData = type(admin.role) == "table" and admin.role or {}
+    if leaving and roleData.announce_leave == false then return end
+    if not leaving and roleData.announce_join == false then return end
+    local role = roleData.name or "Administrator"
     local organisation = type(admin.organisation) == "table" and (admin.organisation.name or "Kofi QuizBot") or "Kofi QuizBot"
     local nickname = tostring(admin.nickname or player.Name)
     local username = tostring(admin.username or player.Name)

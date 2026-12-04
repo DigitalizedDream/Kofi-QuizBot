@@ -234,3 +234,5 @@ Next steps:
 - Remaining builder improvement: make multi-step quiz/question/answer creation transactional (current save uses several authenticated Data API requests, so a failed mid-save can leave an incomplete draft; edits replace the question set and can similarly be interrupted).
 
 - Follow-up commit `45e9de49825709c86af1fd68b3894a434119c403` — `[WEBSITE] Add creator quiz library and draft editing`. The builder now lists the signed-in creator's quizzes and allows reopening/editing unpublished drafts, pending submissions and rejected quizzes. Published quizzes are read-only in this builder.
+
+- Final source validation after the draft-editing follow-up: the website module body parses as JavaScript; all static `$('id')` references resolve to existing DOM IDs; no duplicate HTML IDs were found. This is a source-level check, not a live browser/Cloudflare test.

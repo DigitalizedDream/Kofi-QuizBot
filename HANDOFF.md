@@ -131,7 +131,7 @@ Potential follow-up review items:
 - Existing UI includes landing page, quiz catalog/search, leaderboard, aggregate analytics, question insights, Supabase Auth sign-up/login and quiz builder/draft/review/trusted-publish controls.
 - Last checked JavaScript syntax was valid.
 - Latest known website change defaults quiz visibility to public-after-approval.
-- Important: current builder UI still needs a complete question editor; do not describe the quiz-building workflow as complete.
+- The quiz builder includes a complete question editor, creator quiz library/draft editing, per-question scoring multipliers and time limits, and draft/review/trusted-publish actions. See the detailed builder sections below.
 
 The Worker URL has been supplied by the user but has not yet been independently verified in this handoff update. Do not claim that authentication, data loading or publishing workflows have been tested end-to-end.
 
@@ -270,3 +270,12 @@ Database verification after insertion:
 - The completed entries were removed from `to-be-made`; the file remains as an empty future-work list.
 
 The database changes were executed and verified. Live website/Cloudflare refresh and in-game Roblox loading were not tested in this session; the quizzes should be available through the existing public quiz API after the website/client refreshes its catalog.
+
+
+## Sticky Add question toolbar — 2026-12-04
+
+- Updated `website/index.html` so the Questions toolbar (including `＋ Add question`) uses sticky positioning while scrolling through the quiz form.
+- The toolbar sticks 88px below the viewport top, beneath the 78px sticky site navigation, with an opaque panel background, divider and stacking order so question content does not show through it.
+- This is a CSS/markup-only change; question creation, validation, the 50-question limit and save behavior are unchanged.
+- Commit: `90359242e7ab15be7a815534b7890ccd5f0c1692` — `[WEBSITE] Keep Add question toolbar visible while scrolling`.
+- Source inspection confirms the sticky class is on the Questions toolbar and the existing Add question handler is unchanged. A live browser/mobile scroll test and Cloudflare Worker deployment were not performed; deployment behavior remains unverified.

@@ -430,3 +430,15 @@ Implemented the first release of the website-managed in-game administration syst
 3. Add each in-game administrator with their correct numeric Roblox User ID and exact Roblox username.
 4. Update/deploy the Cloudflare Worker website if it is not automatically connected to GitHub.
 5. Test commands in a live Roblox server using script version 2.8.1 and check the executor console if a command is ignored.
+
+
+## Website Loader removal and role announcement preferences — 2026-12-04
+
+- Removed the Loader navigation item, page, script-fetch logic, copy controls and loader-only CSS from `website/index.html`. The website no longer offers the raw-script/loadstring loader. The public GitHub repository and existing Roblox script remain unchanged in distribution.
+- Added independent **Announce on join** and **Announce on leave** switches to each custom in-game role in the website Admin Panel. Existing roles default to both enabled, preserving the previous announcement behavior.
+- Added `game_admin_roles.announce_join` and `announce_leave` boolean columns (both NOT NULL, default TRUE). The migration source is `supabase/migrations/20261204210000_add_role_announcement_preferences.sql`.
+- Admin API now reads and saves the two role settings; public game config returns them inside each assigned admin's role object.
+- Roblox script version **2.8.2** now skips the corresponding announcement when the assigned role's switch is disabled. Join and leave switches operate independently. Normal TextChatService filtering remains unchanged.
+- API redeployed with the updated role config/save behavior. Existing role settings remain enabled by default.
+- Commits: migration 26b611fed91eba1e7aeddd46bb010a76331df49a; website d6dfa22f3d8b5bf6dc9bcd1692f2acad9763ef6b; script 30a37ef6dfbf8d7f6e9ee8c322e3590ace3cca27; version 32ca9ab2c3ec20bd1c2ade899cfa9e8d24ea47ad.
+- Validation: database columns were queried after alteration and confirmed BOOLEAN NOT NULL DEFAULT TRUE. Website source no longer contains Loader page/navigation/functions/events. The JavaScript and Luau were updated at source level; no live browser, Cloudflare Worker deployment, Luau compiler or Roblox runtime test was performed.

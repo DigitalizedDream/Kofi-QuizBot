@@ -30,6 +30,26 @@ Publishing policy:
 
 Important security caveat: Roblox executor clients are user-controlled. API-side answer validation can calculate correctness from the private answer key, but clients can still fabricate selected answers, identities and response times. Do not describe the leaderboard as cheat-proof.
 
+## Website deployment and account
+
+The user reports that the website is now deployed and supplied this public URL:
+
+- Website URL: https://kofi-quizbot.giannisbalomenos14.workers.dev/
+- Hosting type indicated by the hostname: Cloudflare Worker on a `workers.dev` domain.
+- This is not a confirmed Cloudflare Pages deployment; do not describe it as Pages unless the hosting setup is later changed or verified.
+- User's website account username: `astra`.
+- Treat `astra` as the user's site username, not proof that the account has administrator or trusted-creator permissions. Verify roles in Supabase before relying on them.
+
+URL/privacy note:
+- The supplied public URL contains the Cloudflare account subdomain `giannisbalomenos14`. The user had previously expressed a preference not to expose their personal identifier in the public URL. They supplied this URL as the current deployed address, so preserve it as the current URL, but tactfully flag this trade-off before making further URL recommendations. A Pages `pages.dev` hostname or a custom domain would be a separate hosting/domain configuration, not something to assume is already set up.
+
+Next website tasks:
+1. Open the supplied URL and verify the site actually loads.
+2. Test the live site's Supabase API configuration and core pages.
+3. Check whether the Cloudflare Worker deployment is connected to the current GitHub repository and automatically updates from `master`; do not assume it does.
+4. Verify the `astra` account exists and determine its actual role/trusted status securely through Supabase.
+5. Keep deployment type and URL privacy accurately documented.
+
 ## Supabase project
 
 - Project ref: `shkpktwqfcrsbwltszqn`
@@ -79,7 +99,7 @@ Potential follow-up review items:
 - Review CORS/rate-limit strategy for production.
 - Verify required Supabase Edge Function secrets are configured. The function code reads `SUPABASE_SECRET_KEYS` (JSON, using `default`) with a fallback to `SUPABASE_SERVICE_ROLE_KEY`; do not ask the user to paste secrets into chat.
 
-## Website in repository
+## Website source in repository
 
 - Main file: `website/index.html`
 - Deployment instructions: `website/README.md`
@@ -89,28 +109,11 @@ Potential follow-up review items:
 - Last checked JavaScript syntax was valid.
 - Latest known website change defaults quiz visibility to public-after-approval.
 
-Important: do not claim the website is publicly deployed. The last user-facing status was that Cloudflare Pages setup is still waiting for the user.
-
-## Cloudflare Pages — user action still needed
-
-The user previously created a Cloudflare Worker and had a `workers.dev` URL containing their account username. They want to avoid exposing that username in the public site URL.
-
-Recommended Pages Git integration settings:
-- Project name: `kofi-quizbot-site` (if available)
-- Repository: `DigitalizedDream/Kofi-QuizBot`
-- Production branch: `master`
-- Framework preset: None
-- Root directory: `website`
-- Build command: blank
-- Build output directory: `.`
-
-Expected Pages hostname if the project name is available: `kofi-quizbot-site.pages.dev`. This is not yet confirmed/created.
-
-Next ask the user for the generated Pages URL once they create the Pages project. Then verify it is live, test the API/site integration and troubleshoot any deployment errors.
+The live URL is now supplied above, but it has not yet been independently verified in this handoff update. Do not claim that authentication, data loading or publishing workflows have been tested end-to-end.
 
 ## GitHub changes made during initial platform foundation
 
-Known latest commit at the time of this note:
+Known latest commit before this handoff update:
 - `e6bdfb009a623f60cc455c6f8ca1f415399c7939`
 - Message: `[BUILDER] Default quiz submissions to public visibility`
 
@@ -123,15 +126,16 @@ The repository's earlier Roblox maintenance work brought the script to version 2
 
 ## Next development priorities
 
-1. Ask for/verify Cloudflare Pages URL and production deployment.
-2. Inspect current Supabase schema and deployed Edge Function source; verify secrets are configured without exposing them.
-3. Securely bootstrap the first admin account.
+1. Verify the live Worker URL and test website-to-Supabase connectivity.
+2. Confirm Worker deployment source/repository and automatic deployment behavior.
+3. Verify the `astra` account and its actual Supabase role; securely bootstrap the first admin if still needed.
 4. Test signup/login, quiz draft creation, review submission, trusted publishing, public catalog, leaderboard and analytics.
-5. Harden API transactionality/idempotency and authorization before production use.
-6. Migrate existing built-in Roblox questions into the database in a controlled format.
-7. Update Roblox script to fetch/cache published quizzes and submit attempts to the API while preserving current gameplay.
-8. Build the in-script quiz editor.
-9. Add Discord API client integration later.
+5. Inspect current Supabase schema and deployed Edge Function source; verify secrets are configured without exposing them.
+6. Harden API transactionality/idempotency and authorization before production use.
+7. Migrate existing built-in Roblox questions into the database in a controlled format.
+8. Update Roblox script to fetch/cache published quizzes and submit attempts to the API while preserving current gameplay.
+9. Build the in-script quiz editor.
+10. Add Discord API client integration later.
 
 ## Working rules
 

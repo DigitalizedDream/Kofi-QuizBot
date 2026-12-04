@@ -74,7 +74,7 @@ The user has supplied the Cloudflare Worker hostname and URL above. Do not assum
 - Database migration: `20261204194658_add_game_admin_and_command_system`.
 - New private/RLS-protected tables: `game_admin_roles`, `game_organisations`, `game_admins`, `game_command_catalog`, `game_blacklist`. RLS is enabled and direct anon/authenticated privileges are revoked.
 - The API is ACTIVE at version 21.
-- Script version is 2.8.1 and supports 29 dot-prefix commands. Each role has an `allowed_commands` list; each command has editable description, usage, enabled state and JSON behaviour settings.
+- Script version is 2.8.2 and supports 29 dot-prefix commands. Each role has an `allowed_commands` list; each command has editable description, usage, enabled state and JSON behaviour settings.
 - Persistent blacklist is keyed by numeric Roblox User ID. Client script fetches IDs from `GET /game/config`, refreshes every 60 seconds and after local blacklist changes, and ignores blacklisted players in answer matching.
 - Roblox chat announcements use normal TextChatService SendAsync; Roblox filtering is not bypassed.
 - Security limitation: this is an executor/client implementation, not server-authoritative. The API checks the submitted User ID and username against the saved pair, but an altered client can forge both. Quiz control actions affect the client running the script only; the blacklist is cooperative client enforcement, not a game-server kick/ban.

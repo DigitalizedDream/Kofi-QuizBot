@@ -95,7 +95,7 @@ Do not assume the previous audit is permanently current. Re-check database schem
 Supabase Edge Function:
 - Name/slug: `kofi-api`
 - Last observed status: ACTIVE
-- Last observed deployed version: 19
+- Last observed deployed version: 21
 - JWT gateway verification is disabled; the function handles public routes and checks bearer tokens itself for protected routes.
 - Base URL: `https://shkpktwqfcrsbwltszqn.supabase.co/functions/v1/kofi-api/v1`
 
@@ -442,3 +442,12 @@ Implemented the first release of the website-managed in-game administration syst
 - API redeployed with the updated role config/save behavior. Existing role settings remain enabled by default.
 - Commits: migration 26b611fed91eba1e7aeddd46bb010a76331df49a; website d6dfa22f3d8b5bf6dc9bcd1692f2acad9763ef6b; script 30a37ef6dfbf8d7f6e9ee8c322e3590ace3cca27; version 32ca9ab2c3ec20bd1c2ade899cfa9e8d24ea47ad.
 - Validation: database columns were queried after alteration and confirmed BOOLEAN NOT NULL DEFAULT TRUE. Website source no longer contains Loader page/navigation/functions/events. The JavaScript and Luau were updated at source level; no live browser, Cloudflare Worker deployment, Luau compiler or Roblox runtime test was performed.
+
+
+## Follow-up verification — Loader cleanup and role announcement switches
+- Re-inspected the current `website/index.html`: Loader navigation/page and Loader copy/fetch controls are absent. Removed the final unused `SCRIPT_RAW_URL` constant so no Loader-only source URL remains in the website JavaScript.
+- Confirmed the Admin Panel reads and saves `announce_join` and `announce_leave` independently for each role; new roles default to both enabled.
+- Confirmed the currently deployed `kofi-api` is ACTIVE at version 21. Its public game config selects both role flags, and its admin save route persists both booleans.
+- Confirmed `quizbot.luau` version 2.8.2 checks the role's matching flag and returns before sending the disabled join/leave announcement.
+- The prior website/script/migration commits for the feature remain: `d6dfa22f3d8b5bf6dc9bcd1692f2acad9763ef6b`, `30a37ef6dfbf8d7f6e9ee8c322e3590ace3cca27`, migration `26b611fed91eba1e7aeddd46bb010a76331df49a`, version `32ca9ab2c3ec20bd1c2ade899cfa9e8d24ea47ad`. This follow-up only removes the unused website constant and updates current architecture/handoff details.
+- Cloudflare Worker deployment and live Roblox behavior are still not independently tested.

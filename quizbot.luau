@@ -1520,26 +1520,30 @@ function CustomCategoryManager.New(categoryName: string, difficulty: string?)
     notify("Can't add custom quiz", "See the output for more information")
 end
 
-function CustomCategoryManager:Add(quesitonText: string, options: { string }, value: number?)
-    if type(quesitonText) == "string" then
-        if type(options) == "table" then
-            if #options > 1 then
-                if type(value) == "nil" or type(value) == "number" then
-                    categoryManager:Add(quesitonText, options, value, self)
-                    return
-                else
-                    print("Custom quiz error | [" .. quesitonText .. "] question value needs to be a number or nil")
-                end
-            else
-                print("Custom quiz error | [" .. quesitonText .. "] options table need to have more than one option")
-            end
-        else
-            print("Custom quiz error | [" .. quesitonText .. "] options is not a table")
-        end
-    else
-        print("Custom quiz error | [" .. quesitonText .. "] quesitonText is not a string")
+function CustomCategoryManager:Add(questionText: string, options: { string }, value: number?)
+    if type(questionText) ~= "string" or questionText == "" then
+        print("Custom quiz error | Question text must be a non-empty string")
+        notify("Can't add custom question", "Question text must be a non-empty string")
+        return
     end
-    notify("Can't add custom question", "See the output for more information")
+    if type(options) ~= "table" or #options < 2 or #options > #letters then
+        print("Custom quiz error | Options must contain between 2 and "..#letters.." answers")
+        notify("Can't add custom question", "Add between 2 and "..#letters.." answer options")
+        return
+    end
+    for index, option in ipairs(options) do
+        if type(option) ~= "string" or option == "" then
+            print("Custom quiz error | Answer option "..index.." must be a non-empty string")
+            notify("Can't add custom question", "Every answer option must be a non-empty string")
+            return
+        end
+    end
+    if value ~= nil and (type(value) ~= "number" or value ~= value or value < 0 or value == math.huge) then
+        print("Custom quiz error | Question value must be a finite, non-negative number")
+        notify("Can't add custom question", "Question points must be a non-negative number")
+        return
+    end
+    categoryManager:Add(questionText, options, value, self)
 end
 
 -- Schedules a sort & refresh of the category dropdown when custom category adding is done
@@ -1646,27 +1650,32 @@ end
 local autoplayChosenCategories = {} -- categories previously chosen by autoplay
 local autoPlayDifficulties = difficultyOrder -- allowed difficulties by autoplay. Default is all difficulties
 local function choseAutoplayCategory()
-    local autoplayComplete = true -- true if every category has been played
-    for _, difficulty in autoPlayDifficulties do -- do this each time in case the user changes the autoplay filter
-        if autoplayChosenCategories[difficulty] and not (#autoplayChosenCategories[difficulty] == numberOfCategoriesPerDifficulty[difficulty]) then
-            autoplayComplete = false
-            break
-        -- if the difficulty has not been chosen yet at all or there are no quizzes in it
-        elseif not autoplayChosenCategories[difficulty] and numberOfCategoriesPerDifficulty[difficulty] then
-            autoplayComplete = false
-            break
+    local availableCategories = {}
+    for _, categoryName in ipairs(categoryTable) do
+        local categoryInfo = categoryLookupTable[categoryName]
+        local difficulty = categoryInfo and categoryInfo[2]
+        if categoryInfo and table.find(autoPlayDifficulties, difficulty)
+            and not (autoplayChosenCategories[difficulty] and table.find(autoplayChosenCategories[difficulty], categoryName)) then
+            table.insert(availableCategories, categoryName)
         end
     end
-    if autoplayComplete then -- if every category has been chosen, clear the chosencategories table
+
+    -- Start a new cycle once every eligible quiz has been played.
+    if #availableCategories == 0 then
         table.clear(autoplayChosenCategories)
+        for _, categoryName in ipairs(categoryTable) do
+            local categoryInfo = categoryLookupTable[categoryName]
+            local difficulty = categoryInfo and categoryInfo[2]
+            if categoryInfo and table.find(autoPlayDifficulties, difficulty) then
+                table.insert(availableCategories, categoryName)
+            end
+        end
     end
-    local chosenCategory = categoryTable[math.random(#categoryTable)]
-    local chosenCategoryDifficulty = categoryLookupTable[chosenCategory][2]
-    if (autoplayChosenCategories[chosenCategoryDifficulty] and table.find(autoplayChosenCategories[chosenCategoryDifficulty], chosenCategory)) or not table.find(autoPlayDifficulties, categoryLookupTable[chosenCategory][2]) then -- if category has been previously chosen, chose another category
-        return choseAutoplayCategory()
-    else
-        return chosenCategory
+
+    if #availableCategories == 0 then
+        return nil
     end
+    return availableCategories[math.random(1, #availableCategories)]
 end
 
 local function isFreeToRunQuiz(): boolean
@@ -1681,6 +1690,10 @@ local function isFreeToRunQuiz(): boolean
 end
 
 local function startQuiz(category: string)
+    if not category or not categoryLookupTable[category] then
+        notify("No available quiz", "Choose a valid category or enable a difficulty with available quizzes")
+        return
+    end
     if not isFreeToRunQuiz() then
         return
     end
@@ -1746,8 +1759,12 @@ local function startQuiz(category: string)
         UpdateBoothgameTexts("🎲 Picking next category...", true)
         Chat("🎲 | Picking next category...")
         local chosenCategory = choseAutoplayCategory()
-        task.wait(6)
-        startQuiz(chosenCategory)
+        if chosenCategory then
+            task.wait(6)
+            startQuiz(chosenCategory)
+        else
+            notify("Autoplay stopped", "No quizzes are available for the selected difficulty filter")
+        end
     else
         UpdateBoothgameTexts(endMessage, true)
     end
@@ -1991,8 +2008,12 @@ mainTab:CreateButton({
     Callback = function()
         if isFreeToRunQuiz() then
             local chosenCategory = choseAutoplayCategory()
-            notify("Random quiz chosen", `Starting {chosenCategory} quiz`)
-            startQuiz(chosenCategory)
+            if chosenCategory then
+                notify("Random quiz chosen", `Starting {chosenCategory} quiz`)
+                startQuiz(chosenCategory)
+            else
+                notify("No available quiz", "Enable at least one difficulty with available quizzes")
+            end
         end
     end
 })
@@ -2200,8 +2221,11 @@ settingsTab:CreateInput({
     Name = "Question timeout",
     PlaceholderText = settings.questionTimeout,
     Callback = function(value)
-        if value and tonumber(value) then
-            settings.questionTimeout = tonumber(value)
+        local number = tonumber(value)
+        if number and number >= 1 and number <= 120 then
+            settings.questionTimeout = number
+        else
+            notify("Invalid question timeout", "Enter a number between 1 and 120 seconds")
         end
     end
 })
@@ -2209,8 +2233,11 @@ settingsTab:CreateInput({
     Name = "User cooldown on wrong answer",
     PlaceholderText = settings.userCooldown,
     Callback = function(value)
-        if value and tonumber(value) then
-            settings.userCooldown = tonumber(value)
+        local number = tonumber(value)
+        if number and number >= 0 and number <= 60 then
+            settings.userCooldown = number
+        else
+            notify("Invalid user cooldown", "Enter a number between 0 and 60 seconds")
         end
     end
 })
@@ -2228,11 +2255,14 @@ settingsTab:CreateInput({
     Name = "Send current quiz leaderboard every X questions",
     PlaceholderText = settings.sendLeaderBoardAfterQuestions,
     Callback = function(value)
-        if value and tonumber(value) then
-            settings.sendLeaderBoardAfterQuestions = tonumber(value)
+        local number = tonumber(value)
+        if number and number >= 1 and number <= 100 then
+            settings.sendLeaderBoardAfterQuestions = math.floor(number)
             if not settings.automaticCurrentQuizLeaderboard then
                 notify("Current quiz LB is disabled", "This settings doesn't take effect while the automatic sending of the current quiz LB is diabled")
             end
+        else
+            notify("Invalid leaderboard interval", "Enter a whole number between 1 and 100")
         end
     end
 })

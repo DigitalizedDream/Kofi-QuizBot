@@ -8,6 +8,7 @@ Static public website for Kofi QuizBot.
 - Public aggregate analytics
 - Supabase Auth sign-up and login
 - Quiz builder with add/remove questions, four answer choices, one correct-answer selector, per-question points and time limits
+- Creator quiz library with saved draft reopening/editing
 - Draft saving, review submission, and trusted creator/admin publishing through the server-verified API
 - Question and answer editing before submission; database row-level security restricts creator writes to their own unpublished quizzes
 

@@ -32,7 +32,7 @@ The deployed function currently rate-limits requests per hashed client IP: 120 G
 The `/check-answer` route exists so the Roblox script can preserve its live chat gameplay without downloading correct-answer flags. It checks a single chosen answer ID and returns only whether that choice is correct. It is still an answer-checking oracle: a determined caller could test multiple options, subject to API rate limits. Do not treat the private answer key as cryptographically inaccessible from a fully user-controlled executor client.
 
 ## Roblox script quiz migration
-- Script version: `2.8.1`
+- Script version: `2.8.2`
 - Built-in quiz definitions were removed from `quizbot.luau`.
 - At startup, the script requests `GET /quizzes/bulk?limit=100`, which returns approved public quiz snapshots in one HTTP response. The Edge Function makes the database queries server-side and strips private correct-answer flags.
 - Question text, points, answer text and answer IDs are mapped into the existing category/question objects. Answer IDs are shuffled alongside answer text.
@@ -73,10 +73,18 @@ The user has supplied the Cloudflare Worker hostname and URL above. Do not assum
 - Website Admin Panel is visible only to website profiles with `role='admin'`.
 - Database migration: `20261204194658_add_game_admin_and_command_system`.
 - New private/RLS-protected tables: `game_admin_roles`, `game_organisations`, `game_admins`, `game_command_catalog`, `game_blacklist`. RLS is enabled and direct anon/authenticated privileges are revoked.
-- The API is ACTIVE at version 20.
+- The API is ACTIVE at version 21.
 - Script version is 2.8.1 and supports 29 dot-prefix commands. Each role has an `allowed_commands` list; each command has editable description, usage, enabled state and JSON behaviour settings.
 - Persistent blacklist is keyed by numeric Roblox User ID. Client script fetches IDs from `GET /game/config`, refreshes every 60 seconds and after local blacklist changes, and ignores blacklisted players in answer matching.
 - Roblox chat announcements use normal TextChatService SendAsync; Roblox filtering is not bypassed.
 - Security limitation: this is an executor/client implementation, not server-authoritative. The API checks the submitted User ID and username against the saved pair, but an altered client can forge both. Quiz control actions affect the client running the script only; the blacklist is cooperative client enforcement, not a game-server kick/ban.
 - No role, organisation or Roblox in-game admin was seeded. Astra must create them in the Admin Panel and assign the correct Roblox User ID.
 - No Roblox/Luau runtime test has been performed. Website module JavaScript syntax, DOM references and API deployment status were source-checked.
+
+
+## Role announcement preferences and Loader removal
+- The website has no Loader navigation/page or raw-script/loadstring copy interface. The script's public GitHub source remains accessible directly from the repository.
+- Each custom in-game role has independent `announce_join` and `announce_leave` boolean settings, both defaulting to true for existing roles.
+- Website Admin Panel loads and saves both switches through `POST /admin/game/manage`.
+- Public `GET /game/config` includes the role announcement flags for each active in-game administrator. Script version 2.8.2 checks the matching flag before sending join/leave announcements.
+- Database migration: `20261204210000_add_role_announcement_preferences.sql`.

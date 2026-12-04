@@ -354,6 +354,7 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - Existing leaderboard results already include roblox_user_id alongside display_name; the website continues to show the display name visually.
 - Updated `quizbot.luau` to send `player.UserId` as the canonical roblox_user_id and `player.Name` as the human-readable username in display_name (rather than the mutable DisplayName). This keeps records keyed by User ID while showing the Roblox username in profiles/leaderboards. Script version is now **2.7.9**; version_number.luau returns 2.7.9.
 - Script commit: `fd1ed0b48d577a22003bfa6dd11a004c1dac51b8` — `[STATS] Display Roblox usernames while logging by User ID`.
+- Follow-up version commit: `c1620a64f82be25863e8cfeb2082ed7e8fc476e3` — `[VERSION] Set embedded script version to 2.7.9`.
 - Version commit: `27cefe69a1e97d6b314f43c7d47b54a28bd9eb43` — `[VERSION] Release version 2.7.9`.
 - No database schema migration was needed. Existing is_public privacy setting is respected.
 - Supabase Edge Function kofi-api deployed ACTIVE version 16 with the two profile routes.

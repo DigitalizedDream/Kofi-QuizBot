@@ -39,8 +39,14 @@ The user reports that the website is deployed on Cloudflare Workers and clarifie
 - Expected full Worker URL: `https://kofi-quizbot.astrakofi.workers.dev/`
 - The account-level hostname is `astrakofi.workers.dev`; do not mistake it for the complete app URL.
 - Hosting type indicated by the hostname: Cloudflare Worker on a `workers.dev` domain. This is not a confirmed Cloudflare Pages deployment.
-- User's website account username: `astra`.
-- Treat `astra` as the user's site username, not proof that the account has administrator or trusted-creator permissions. Verify roles in Supabase before relying on them.
+- Website account username: `astra`.
+- Supabase profile for Astra was verified on 2026-12-04:
+  - `role = 'admin'`
+  - `is_trusted = false`
+  - Profile UUID: `584188b2-1dd1-498d-afce-827e2ddc56c9`
+- The user explicitly approved promoting Astra. The update was executed in Supabase and queried again to verify the admin role.
+- Astra is an administrator. The separate trusted-creator flag remains false; admin permission already permits publishing through the current API and the role can grant/revoke trusted status for other creators.
+- Website users may need to sign out and sign back in / refresh their session before UI reflects the new admin role, depending on how the website loads the profile.
 
 The previous account subdomain was `giannisbalomenos14.workers.dev`. The user changed it to `astrakofi.workers.dev` to avoid exposing the old identifier in the public hostname. Do not revert to or recommend the old hostname.
 
@@ -48,22 +54,26 @@ Next website tasks:
 1. Open `https://kofi-quizbot.astrakofi.workers.dev/` and verify the site actually loads.
 2. Test the live site's Supabase API configuration and core pages.
 3. Check whether the Cloudflare Worker deployment is connected to the current GitHub repository and automatically updates from `master`; do not assume it does.
-4. Verify the `astra` account exists and determine its actual role/trusted status securely.
+4. Test Astra's admin UI and admin API permissions using the user's own signed-in session; do not ask for passwords or tokens.
 5. Keep deployment type and URL accurately documented.
 
 ## Supabase project
 
 - Project ref: `shkpktwqfcrsbwltszqn`
 - Project URL: `https://shkpktwqfcrsbwltszqn.supabase.co`
-- Region previously verified as EU Central.
+- Region: `eu-central-1` (EU Central)
+- Status last checked 2026-12-04: ACTIVE_HEALTHY
+- PostgreSQL version last checked: 17.12.0.002
 - Never put a service-role/secret key in website or Roblox code. Keep server secrets in Supabase Edge Function secrets.
-- RLS is enabled on the public tables. The last Supabase advisory check returned no warnings.
+- All inspected public tables had RLS enabled on 2026-12-04.
+- The database currently contains one profile (Astra) and zero quizzes, quiz questions, player stats, quiz attempts or answer events.
 - The database has the existing platform tables plus:
   - `api_rate_limits`: hashed client-IP rate-limit buckets; raw IPs are not stored.
   - `quiz_versions`: immutable published quiz snapshots containing private answer keys.
 - Rate-limit RPC: `consume_api_rate_limit`, restricted to service_role.
 - Question analytics RPC: `get_public_question_analytics`, restricted to service_role.
 - Player-stat update RPC: `increment_player_stats`, restricted to service_role.
+- First-admin bootstrap is complete: Astra's profile role was explicitly promoted to admin and verified. Do not repeat bootstrap or promote another account without user instruction.
 
 Do not assume the previous audit is permanently current. Re-check database schema, RLS, function secrets and Supabase advisories before extending or exposing functionality.
 
@@ -95,7 +105,6 @@ Potential follow-up review items:
 - Review whether publishing and version snapshot creation should be made fully transactional (currently snapshot insert and quiz update are separate operations).
 - Review attempt insertion/event insertion/stat increment atomicity and idempotency; avoid duplicate stats if a request is retried.
 - Review analytics endpoint exposure and ensure only intended aggregate data is public.
-- Review admin bootstrap: a secure way to grant the first administrator role is still needed.
 - Ensure all protected creator operations enforce ownership and role checks.
 - Review CORS/rate-limit strategy for production.
 - Verify required Supabase Edge Function secrets are configured. The function code reads `SUPABASE_SECRET_KEYS` (JSON, using `default`) with a fallback to `SUPABASE_SERVICE_ROLE_KEY`; do not ask the user to paste secrets into chat.
@@ -109,12 +118,13 @@ Potential follow-up review items:
 - Existing UI includes landing page, quiz catalog/search, leaderboard, aggregate analytics, question insights, Supabase Auth sign-up/login and quiz builder/draft/review/trusted-publish controls.
 - Last checked JavaScript syntax was valid.
 - Latest known website change defaults quiz visibility to public-after-approval.
+- Important: current builder UI still needs a complete question editor; do not describe the quiz-building workflow as complete.
 
 The Worker URL has been supplied by the user but has not yet been independently verified in this handoff update. Do not claim that authentication, data loading or publishing workflows have been tested end-to-end.
 
 ## GitHub changes made during initial platform foundation
 
-Known latest commit before this handoff update:
+Known latest website commit before the latest handoff update:
 - `e6bdfb009a623f60cc455c6f8ca1f415399c7939`
 - Message: `[BUILDER] Default quiz submissions to public visibility`
 
@@ -129,14 +139,15 @@ The repository's earlier Roblox maintenance work brought the script to version 2
 
 1. Verify the live Worker URL and test website-to-Supabase connectivity.
 2. Confirm Worker deployment source/repository and automatic deployment behavior.
-3. Verify the `astra` account and its actual Supabase role; securely bootstrap the first admin if still needed.
-4. Test signup/login, quiz draft creation, review submission, trusted publishing, public catalog, leaderboard and analytics.
-5. Inspect current Supabase schema and deployed Edge Function source; verify secrets are configured without exposing them.
-6. Harden API transactionality/idempotency and authorization before production use.
-7. Migrate existing built-in Roblox questions into the database in a controlled format.
-8. Update Roblox script to fetch/cache published quizzes and submit attempts to the API while preserving current gameplay.
-9. Build the in-script quiz editor.
-10. Add Discord API client integration later.
+3. Test Astra's admin UI and admin API permissions.
+4. Complete the quiz question editor (add/edit/remove questions, answer choices, exactly one correct answer, points and time limits).
+5. Test signup/login, quiz draft creation, review submission, trusted publishing, public catalog, leaderboard and analytics.
+6. Inspect current Supabase schema and deployed Edge Function source; verify secrets are configured without exposing them.
+7. Harden API transactionality/idempotency and authorization before production use.
+8. Migrate existing built-in Roblox questions into the database in a controlled format.
+9. Update Roblox script to fetch/cache published quizzes and submit attempts to the API while preserving current gameplay.
+10. Build the in-script quiz editor.
+11. Add Discord API client integration later.
 
 ## Working rules
 

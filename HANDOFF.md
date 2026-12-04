@@ -146,7 +146,7 @@ Other files added/updated:
 - `website/README.md`
 - `website/index.html`
 
-The repository's earlier Roblox maintenance work brought the script to version 2.7.5. Do not bump or alter it without a deliberate script change.
+The Roblox script is currently version 2.7.7; see the migration and performance notes below.
 
 ## Next development priorities
 
@@ -157,7 +157,7 @@ The repository's earlier Roblox maintenance work brought the script to version 2
 5. Test signup/login, quiz draft creation, review submission, trusted publishing, public catalog, leaderboard and analytics.
 6. Inspect current Supabase schema and deployed Edge Function source; verify secrets are configured without exposing them.
 7. Harden API transactionality/idempotency and authorization before production use.
-8. Update Roblox script to fetch/cache the migrated published quizzes and submit attempts to the API while preserving current gameplay.
+8. Add completed-attempt submission to the API while preserving current gameplay (quiz download/cache migration is complete).
 9. Complete the website quiz question editor and implement the missing secure draft-save/update API endpoints.
 10. Build the in-script quiz editor.
 11. Add Discord API client integration later.
@@ -190,6 +190,21 @@ Next steps:
 2. Verify question shuffling, answer correctness, timeout reveal, Quiz mode and Kahoot mode in a live game.
 3. Add completed-attempt submission to `POST /v1/attempts`, with careful handling of per-player answer histories, duplicate submissions and the API's 30 POST/minute limit.
 4. Only then verify that player stats and question analytics populate correctly.
+
+## Roblox first-run loading performance improvement — 2026-12-04
+
+- User reported first-run client lag after database migration; the prior script issued 1 catalog request plus 53 sequential quiz-detail requests.
+- Added `GET /v1/quizzes/bulk?limit=100` to `kofi-api`. It fetches approved public quiz metadata and published snapshots server-side, returns all quiz details in one response, and removes `is_correct` from every answer.
+- Deployed `kofi-api` ACTIVE version 13.
+- Updated `quizbot.luau` to use the bulk endpoint, eliminating the 53 per-quiz HTTP calls.
+- Quiz cache writing now runs in `task.spawn`, separate from the main startup sequence.
+- Quiz/category construction yields with `task.wait()` every five quiz entries and every 20 questions, giving the Roblox client opportunities to render between batches.
+- Script version is now `2.7.7`; `version_number.luau` returns `2.7.7`.
+- Script commit: `926b76cf4e5dc39754e70583f7abfe2f939ba373` — `[PERFORMANCE] Fetch quiz bank in one bulk request`.
+- Version commit: `6be183c4c1c983cbb1dabeb76ab396525dbb1dc9` — `[VERSION] Bump version number to 2.7.7`.
+- The old sequential download pattern is absent in the re-fetched script source. The bulk endpoint is present in the re-fetched deployed Edge Function source; API status ACTIVE, version 13.
+- The API response and live client frame-time improvement have not been independently measured in this environment. User should test version 2.7.7 in Roblox and report whether first-run lag is resolved.
+- Expected behavior: one bulk HTTP request, then incremental local construction. Cache write happens in a background task. On subsequent runs, existing cache fallback remains available if API access fails.
 
 ## Working rules
 

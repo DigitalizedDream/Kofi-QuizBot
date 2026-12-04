@@ -411,6 +411,8 @@ if outdated then
     notify("Automatic update failed", "Continuing with version "..VERSION..". Check your executor's HTTP/loadstring support.", nil, 10)
 end
 
+print("[Kofi QuizBot] Running version "..VERSION)
+
 local function EscapePattern(pattern: string) -- escapes magic characters in pattern
     local escapePattern = "[%(%)%.%%%+%-%*%?%[%]%^%$]"
     return string.gsub(pattern, escapePattern, "%%%1")

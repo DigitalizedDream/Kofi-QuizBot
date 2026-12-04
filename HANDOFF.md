@@ -146,7 +146,7 @@ Other files added/updated:
 - `website/README.md`
 - `website/index.html`
 
-The Roblox script is currently version 2.7.7; see the migration and performance notes below.
+The Roblox script is currently version 2.7.9; see the migration and performance notes below.
 
 ## Next development priorities
 

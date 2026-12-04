@@ -289,3 +289,14 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - Existing API loading, answer verification, point multipliers, cache behavior and question contents are unchanged.
 - Commit: `21a4c6f412ed2c7a9ba798a111a0c6a50101c21e` — `[QUIZZES] List published quizzes by website title`.
 - Source inspection confirms the loader now prefers the published title with category fallback. No Luau compiler or Roblox runtime test was available; user in-game verification is still needed.
+
+## Automatic GitHub self-update — 2026-12-04
+
+- Replaced the startup-only outdated-version clipboard prompt with an automatic GitHub update handoff.
+- On launch, the script executes the GitHub `version_number.luau` file and compares its returned version with the embedded `VERSION`.
+- When versions differ, it downloads the latest `quizbot.luau` from the repository's `master` branch, compiles it with the executor's `loadstring`, releases the single-instance guard, and starts the replacement script. The old startup copy then returns.
+- The update check occurs before quiz gameplay tasks/connections are created, avoiding the problem of leaving old gameplay loops running during a handoff.
+- If the version check, download, or compilation fails, the current script continues and reports the failure. It does not intentionally terminate the working copy before the replacement source has downloaded and compiled.
+- This is a startup check, not a background poll while a quiz is running. It requires the executor to support `game:HttpGet` and `loadstring`, which the existing version check already relied on.
+- The update executes repository code from `master`; only update from the trusted project repository. No cryptographic signature verification is implemented.
+- Source-level verification only; no Luau compiler or live Roblox executor was available to test the handoff.

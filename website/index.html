@@ -19,7 +19,7 @@
 <body>
 <header class="top"><div class="shell nav">
 <a class="brand" href="#" style="color:inherit;text-decoration:none"><span class="logo">✦</span>Kofi QuizBot</a>
-<nav class="navlinks"><button class="active" data-page="home">Home</button><button data-page="quizzes">Explore quizzes</button><button data-page="leaderboard">Leaderboard</button><button data-page="analytics">Analytics</button><button data-page="builder">Quiz builder</button><button data-page="loader" id="loaderNav" class="hidden">Loader</button></nav>
+<nav class="navlinks"><button class="active" data-page="home">Home</button><button data-page="quizzes">Explore quizzes</button><button data-page="leaderboard">Leaderboard</button><button data-page="analytics">Analytics</button><button data-page="profiles">Profiles</button><button data-page="builder">Quiz builder</button><button data-page="loader" id="loaderNav" class="hidden">Loader</button></nav>
 <div class="actions"><button class="ghost" id="loginOpen">Log in</button><button class="btn primary" id="signupOpen">Get started</button><button class="btn hidden" id="logoutBtn">Log out</button></div>
 </div></header>
 <main class="shell">
@@ -32,6 +32,13 @@
 <section id="quizzes" class="page section"><div class="section-head"><div><div class="eyebrow">DISCOVER</div><h2>Explore quizzes</h2><p>Browse public quizzes approved by the Kofi community.</p></div></div><div class="search"><input id="quizSearch" class="field" placeholder="Search quizzes by title..."><button class="btn" id="searchBtn">Search</button></div><div class="cards" id="quizList"></div></section>
 <section id="leaderboard" class="page section"><div class="section-head"><div><div class="eyebrow">THE GLOBAL STAGE</div><h2>Worldwide leaderboard</h2><p>Top players ranked by points earned.</p></div></div><div class="tablewrap"><table><thead><tr><th>Rank</th><th>Player</th><th>Points</th><th>Correct</th><th>Games</th></tr></thead><tbody id="leaderRows"><tr><td colspan="5" class="muted">Loading leaderboard…</td></tr></tbody></table></div><p class="status" id="leaderStatus"></p></section>
 <section id="analytics" class="page section"><div class="section-head"><div><div class="eyebrow">COMMUNITY INSIGHTS</div><h2>Kofi analytics</h2><p>Public, aggregated activity across the quiz community.</p></div></div><div class="stats" style="margin-top:0"><div class="stat"><strong id="anQuizzes">—</strong><span>Published quizzes</span></div><div class="stat"><strong id="anPlayers">—</strong><span>Publicly ranked players</span></div><div class="stat"><strong id="anAttempts">—</strong><span>Quiz attempts</span></div></div><div class="stats"><div class="stat"><strong id="anAnswers">—</strong><span>Answers recorded</span></div><div class="stat"><strong id="anCorrect">—</strong><span>Correct answers</span></div><div class="stat"><strong id="anAccuracy">—</strong><span>Overall accuracy</span></div></div><div class="cards" style="margin:18px 0"><div class="card panel"><h3>Hardest questions</h3><div id="hardestQuestions" class="muted">At least five answers are needed per question.</div></div><div class="card panel"><h3>Easiest questions</h3><div id="easiestQuestions" class="muted">At least five answers are needed per question.</div></div></div><div class="notice">Only aggregate totals are shown here. Individual answer histories, private player records and correct-answer keys are not exposed.</div></section>
+<section id="profiles" class="page section">
+  <div class="section-head"><div><div class="eyebrow">PLAYER DIRECTORY</div><h2>Player profiles</h2><p>Find a player by Roblox username, display name or User ID.</p></div></div>
+  <form id="profileSearchForm" class="search"><input id="profileSearch" class="field" minlength="2" maxlength="32" placeholder="Search username or Roblox User ID..." autocomplete="off"><button class="btn primary" type="submit">Search</button></form>
+  <p id="profileSearchStatus" class="status">Search public player profiles by name or User ID.</p>
+  <div id="profileResults" class="cards"></div>
+  <div id="profileDetail" class="hidden" style="margin-top:22px"></div>
+</section>
 <section id="builder" class="page section"><div class="section-head"><div><div class="eyebrow">CREATOR STUDIO</div><h2>Build your quiz</h2><p>Create a draft and submit it for review.</p></div></div><div id="builderGate" class="notice">Log in to create quizzes. Regular creators can save drafts and submit them for approval. Trusted creators receive publishing permissions.</div>
 <div id="myQuizzesPanel" class="card panel hidden" style="margin:16px 0"><div class="qtools"><h3 style="font:700 17px 'Space Grotesk';margin:0">Your quizzes</h3><span class="muted" style="font-size:12px">Manage unpublished work</span></div><div id="myQuizzes"><div class="muted">Loading your quizzes…</div></div></div><form id="quizForm" class="card panel hidden"><div class="formgrid"><div class="fieldgroup"><label for="title">QUIZ TITLE</label><input class="field" id="title" required minlength="3" maxlength="100" placeholder="e.g. World Geography"></div><div class="fieldgroup"><label for="category">CATEGORY</label><input class="field" id="category" maxlength="60" placeholder="General knowledge"></div><div class="fieldgroup"><label for="difficulty">DIFFICULTY</label><select class="field" id="difficulty"><option>easy</option><option selected>medium</option><option>hard</option></select></div><div class="fieldgroup"><label for="visibility">VISIBILITY</label><select class="field" id="visibility"><option value="public" selected>Public after approval</option><option value="unlisted">Unlisted after approval</option><option value="private">Private</option></select></div></div><div class="fieldgroup"><label for="description">DESCRIPTION</label><textarea class="field" id="description" maxlength="1000" placeholder="What will players learn?"></textarea></div><div class="notice" style="margin-bottom:18px">Add at least one question. Each question needs four answer choices and exactly one correct answer. Drafts stay private; submissions go to review. Trusted creators and admins can publish immediately. Correct-answer keys are stored privately and are only used by the server when checking answers.</div>
 <div class="qtools question-toolbar"><h3 style="font:700 17px 'Space Grotesk';margin:0">Questions</h3><button class="btn" type="button" id="addQuestion">＋ Add question</button></div>
@@ -57,7 +64,7 @@ const $=id=>document.getElementById(id);
 let session=null,authMode='login',quizzes=[],editingQuizId=null,editingPublishedQuiz=false,isAdmin=false,loaderMode='raw',loaderSource='';
 const SCRIPT_RAW_URL='https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau';
 $('year').textContent=new Date().getFullYear();
-function page(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo({top:0,behavior:'smooth'});if(name==='quizzes')loadQuizzes();if(name==='leaderboard')loadLeaderboard();if(name==='analytics')loadAnalytics();if(name==='builder')syncBuilder();if(name==='loader'&&isAdmin)loadAdminLoader()}
+function page(name){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id===name));document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));window.scrollTo({top:0,behavior:'smooth'});if(name==='quizzes')loadQuizzes();if(name==='leaderboard')loadLeaderboard();if(name==='analytics')loadAnalytics();if(name==='profiles')resetProfilesPage();if(name==='builder')syncBuilder();if(name==='loader'&&isAdmin)loadAdminLoader()}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>page(b.dataset.page)));
 document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>page(b.dataset.go)));
 async function api(path){const r=await fetch(API+path,{headers:{apikey:SUPABASE_KEY}});if(!r.ok)throw new Error('API request failed ('+r.status+')');return r.json()}
@@ -67,6 +74,54 @@ async function loadQuizzes(search=''){try{const data=await api('/quizzes?limit=6
 function renderQuestionStats(items,target){target.replaceChildren();if(!items?.length){target.textContent='Not enough answer data yet. A question appears after five recorded answers.';return}items.forEach(q=>{const row=document.createElement('div');row.style.cssText='padding:10px 0;border-bottom:1px solid var(--line)';const title=document.createElement('div');title.style.cssText='font-size:13px;color:var(--text);font-weight:700;margin-bottom:5px';title.textContent=q.question_text;const meta=document.createElement('div');meta.className='muted';meta.style.fontSize='11px';meta.textContent=q.quiz_title+' · '+q.accuracy_percent+'% correct · '+Math.round(q.average_response_time_ms||0)+' ms avg';row.append(title,meta);target.append(row)})}
 async function loadAnalytics(){try{const [d,q]=await Promise.all([api('/analytics'),api('/analytics/questions')]);renderQuestionStats(q.hardest,$('hardestQuestions'));renderQuestionStats(q.easiest,$('easiestQuestions'));const fmt=n=>(n||0).toLocaleString();$('anQuizzes').textContent=fmt(d.published_quizzes);$('anPlayers').textContent=fmt(d.ranked_players);$('anAttempts').textContent=fmt(d.quiz_attempts);$('anAnswers').textContent=fmt(d.answers_recorded);$('anCorrect').textContent=fmt(d.correct_answers);$('anAccuracy').textContent=d.answers_recorded?((d.correct_answers/d.answers_recorded)*100).toFixed(1)+'%':'—';$('statQuizzes').textContent=fmt(d.published_quizzes);$('statPlayers').textContent=fmt(d.ranked_players)}catch(e){['anQuizzes','anPlayers','anAttempts','anAnswers','anCorrect','anAccuracy'].forEach(id=>$(id).textContent='—')}}
 async function loadLeaderboard(){const body=$('leaderRows');body.innerHTML='<tr><td colspan="5" class="muted">Loading leaderboard…</td></tr>';try{const data=await api('/leaderboard?limit=50');body.replaceChildren();(data.data||[]).forEach((p,i)=>{const tr=document.createElement('tr');[String(i+1),p.display_name,String(p.total_points),String(p.total_correct),String(p.games_played)].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===0)td.className='rank';tr.append(td)});body.append(tr)});if(!data.data?.length)body.innerHTML='<tr><td colspan="5" class="muted">No ranked players yet. Rankings will appear as players participate.</td></tr>'; $('statPlayers').textContent=(data.data||[]).length.toLocaleString()}catch(e){body.innerHTML='<tr><td colspan="5" class="muted">Leaderboard temporarily unavailable.</td></tr>'}}
+function resetProfilesPage(){
+  $('profileSearchStatus').textContent='Search public player profiles by name or User ID.';
+  $('profileSearchStatus').className='status';
+  $('profileResults').replaceChildren();
+  $('profileDetail').classList.add('hidden');
+}
+function renderProfileResults(items){
+  const host=$('profileResults');host.replaceChildren();
+  if(!items.length){host.innerHTML='<div class="empty" style="grid-column:1/-1"><b>No public profiles found</b>Try a different username or Roblox User ID.</div>';return}
+  items.forEach(p=>{
+    const card=document.createElement('article');card.className='card panel';
+    const name=document.createElement('h3');name.textContent=p.display_name||'Roblox Player';name.style.cssText="font:700 17px 'Space Grotesk';margin:0 0 5px";
+    const id=document.createElement('p');id.className='muted';id.style.cssText='font-size:12px;margin:0 0 13px';id.textContent='User ID: '+p.roblox_user_id;
+    const stats=document.createElement('div');stats.className='meta';
+    [['Points',p.total_points],['Correct',p.total_correct],['Games',p.games_played]].forEach(([label,value])=>{const tag=document.createElement('span');tag.className='tag';tag.textContent=label+': '+Number(value||0).toLocaleString();stats.append(tag)});
+    const open=document.createElement('button');open.className='btn';open.style.marginTop='16px';open.textContent='View profile';open.addEventListener('click',()=>openPlayerProfile(p.roblox_user_id));
+    card.append(name,id,stats,open);host.append(card);
+  });
+}
+async function searchProfiles(){
+  const term=$('profileSearch').value.trim();
+  if(term.length<2){$('profileSearchStatus').textContent='Enter at least 2 characters or digits.';$('profileSearchStatus').className='status error';return}
+  $('profileSearchStatus').textContent='Searching public profiles…';$('profileSearchStatus').className='status';
+  $('profileDetail').classList.add('hidden');
+  try{
+    const data=await api('/profiles?search='+encodeURIComponent(term));
+    renderProfileResults(data.data||[]);
+    $('profileSearchStatus').textContent=(data.count||0)+' public profile(s) found.';
+    $('profileSearchStatus').className='status ok';
+  }catch(error){$('profileSearchStatus').textContent='Profile search is temporarily unavailable.';$('profileSearchStatus').className='status error'}
+}
+async function openPlayerProfile(userId){
+  const host=$('profileDetail');host.classList.remove('hidden');host.innerHTML='<div class="card panel muted">Loading player profile…</div>';
+  try{
+    const data=await api('/profiles/'+encodeURIComponent(userId));const p=data.profile;
+    const accuracy=(Number(p.total_correct||0)+Number(p.total_wrong||0))?((Number(p.total_correct||0)/(Number(p.total_correct||0)+Number(p.total_wrong||0)))*100).toFixed(1)+'%':'—';
+    const card=document.createElement('div');card.className='card panel';
+    const top=document.createElement('div');top.style.cssText='display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap';
+    const identity=document.createElement('div');const name=document.createElement('h2');name.textContent=p.display_name||'Roblox Player';name.style.cssText="font:700 25px 'Space Grotesk';margin:0 0 6px";
+    const id=document.createElement('p');id.className='muted';id.textContent='Roblox User ID: '+p.roblox_user_id;id.style.fontSize='12px';identity.append(name,id);
+    const roblox=document.createElement('a');roblox.className='btn';roblox.href='https://www.roblox.com/users/'+p.roblox_user_id+'/profile';roblox.target='_blank';roblox.rel='noopener noreferrer';roblox.textContent='Roblox profile ↗';top.append(identity,roblox);
+    const grid=document.createElement('div');grid.className='stats';grid.style.margin='22px 0 0';
+    [['Total points',p.total_points],['Games played',p.games_played],['Correct answers',p.total_correct],['Wrong answers',p.total_wrong],['Accuracy',accuracy],['Last updated',p.updated_at?new Date(p.updated_at).toLocaleDateString(): '—']].forEach(([label,value])=>{const stat=document.createElement('div');stat.className='stat';const strong=document.createElement('strong');strong.textContent=typeof value==='number'?value.toLocaleString():String(value);const caption=document.createElement('span');caption.textContent=label;stat.append(strong,caption);grid.append(stat)});
+    const privacy=document.createElement('p');privacy.className='muted';privacy.style.cssText='font-size:11px;margin:16px 0 0';privacy.textContent='This profile is publicly visible. Statistics are associated with the Roblox User ID; the username/display name is shown for presentation.';
+    card.append(top,grid,privacy);host.replaceChildren(card);
+  }catch(error){host.innerHTML='<div class="empty"><b>Profile unavailable</b>This player may not have a public profile.</div>'}
+}
+$('profileSearchForm').addEventListener('submit',event=>{event.preventDefault();searchProfiles()});
 $('searchBtn').addEventListener('click',()=>loadQuizzes($('quizSearch').value));$('quizSearch').addEventListener('keydown',e=>{if(e.key==='Enter')loadQuizzes(e.target.value)});
 let canPublish=false;
 async function syncBuilder(){$('builderGate').classList.toggle('hidden',!!session);$('quizForm').classList.toggle('hidden',!session);$('myQuizzesPanel').classList.toggle('hidden',!session);canPublish=false;isAdmin=false;$('loaderNav').classList.add('hidden');$('publishNow').classList.add('hidden');if(session){const {data}=await supabase.from('profiles').select('is_trusted,role').eq('id',session.user.id).maybeSingle();canPublish=!!(data?.is_trusted||data?.role==='admin');isAdmin=data?.role==='admin';$('loaderNav').classList.toggle('hidden',!isAdmin);$('publishNow').classList.toggle('hidden',!canPublish);loadMyQuizzes()}if(!isAdmin&&document.getElementById('loader').classList.contains('active'))page('home')}

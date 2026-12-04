@@ -332,3 +332,13 @@ The database changes were executed and verified. Live website/Cloudflare refresh
 - No database schema migration was required. Supabase Edge Function `kofi-api` deployed ACTIVE at version **15** with authenticated `GET /v1/quizzes/:id/manage` and `POST /v1/quizzes/:id/update` routes.
 - Website source commit: `7ce7888f9c304006406e1f9a3c8182c54f0dae1a` — `[WEBSITE] Allow editing published quizzes`.
 - Source-level verification confirms the published edit button, authenticated management read, update request, save confirmation and cancel reset are present. No authenticated browser save was executed, so a real edit should be tested from the website before relying on it in production. The multi-step API write is not a single SQL transaction; if an unexpected database error occurs after question insertion, some unused question rows may remain, but the active published snapshot is not switched until the new snapshot is inserted.
+
+
+## Admin-only website script loader — 2026-12-04
+
+- Added a **Loader** navigation item and page that is shown only when the signed-in profile has `role='admin'`. Non-admin sessions never see the navigation entry, and route access redirects to Home.
+- The loader fetches the latest `quizbot.luau` directly from the repository's `master` raw URL and displays the embedded script version.
+- Added two modes: **Raw script** (the complete plain Luau source) and **Loadstring** (`loadstring(game:HttpGet("https://raw.githubusercontent.com/DigitalizedDream/Kofi-QuizBot/master/quizbot.luau"))()`). Both modes have a copy button and a refresh action.
+- This is an admin-only website interface, not a private distribution channel: the repository and raw GitHub source URL remain public, so anyone with that URL can still retrieve the script outside the website.
+- Website source commit: `f75aeab480602a53e29dd0bf899b9d09ef836389` — `[WEBSITE] Add admin-only raw script loader`.
+- Source inspection only; no authenticated browser session or Cloudflare Worker deployment was executed. The website host must pick up the GitHub commit before the page is live.

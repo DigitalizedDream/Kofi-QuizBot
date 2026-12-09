@@ -1,4 +1,4 @@
-local VERSION = "2.8.4"
+local VERSION = "2.8.5"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -1953,7 +1953,7 @@ handleChatCommand = function(player: Player, message: string): boolean
     if targetCommands[command] then targetId, targetUsername = resolveCommandTarget(args[1]) end
     local reason = command == "blacklist" and #args >= 2 and table.concat(args, " ", 2) or ""
     local result = postApiJson("/game/command", {
-        actor_user_id=player.UserId, actor_username=player.Name, command=(command == "cmds" and "help" or command), args=args,
+        actor_user_id=player.UserId, actor_username=player.Name, command=command, args=args,
         target_user_id=targetId, target_username=targetUsername, reason=reason,
     })
     if not result or result.ignored then return true end

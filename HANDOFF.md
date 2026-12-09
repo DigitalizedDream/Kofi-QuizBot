@@ -499,3 +499,13 @@ Implemented the first release of the website-managed in-game administration syst
 - Existing `.help` behavior and permissions are unchanged.
 - The migration was applied to the live Supabase project and verified separately. The updated website source and QuizBot source are committed to GitHub. The updated Edge Function was inspected; no API code change was required because it already authorizes any enabled catalogue command key. No Edge Function redeployment was needed.
 - Roblox runtime behavior still needs an in-game test. The distribution copy in `DigitalizedDream/Starry-s-Loader` has not been regenerated in this change.
+
+
+## Compact in-game .cmds output — 2026-12-09
+
+- Updated QuizBot to version **2.8.6**.
+- The in-game `.cmds` list now uses a short first-sentence description, capped at 28 characters, beside each permitted command.
+- `.cmds` packs more entries into each chat message with a 175-character content limit. Longer lists still split safely, with a short wait between messages.
+- `.help` output and its existing formatting limit are unchanged.
+- Updated `version_number.luau` to **2.8.6**.
+- Source-only validation: checked the output formatting and chunking logic. No Luau compiler or live Roblox runtime test was available. The distribution copy in `DigitalizedDream/Starry-s-Loader` has not been regenerated or tested.

@@ -1,4 +1,4 @@
-local VERSION = "2.8.5"
+local VERSION = "2.8.6"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -1928,11 +1928,12 @@ local function commandReply(text: string)
     Chat("✦ QuizBot Admin: "..tostring(text), true)
 end
 
-local function commandReplyList(items: {string})
+local function commandReplyList(items: {string}, maxLength: number?)
     local buffer = ""
+    local limit = maxLength or 170
     for _, item in ipairs(items) do
         local candidate = if buffer == "" then item else buffer.." | "..item
-        if #candidate > 170 then
+        if #candidate > limit then
             if buffer ~= "" then Chat("✦ QuizBot Admin: "..buffer, true); task.wait(1.3) end
             buffer = item
         else buffer = candidate end
@@ -1968,13 +1969,19 @@ handleChatCommand = function(player: Player, message: string): boolean
         end
         for _, item in ipairs(gameConfig.commands or {}) do
             if item.enabled and table.find(allowed, item.command_key) then
-                local description = tostring(item.description)
-                if #description > 115 then description = string.sub(description, 1, 112).."..." end
+                local description = tostring(item.description or "")
+                if command == "cmds" then
+                    description = description:match("^(.-)[%.!?]") or description
+                    description = string.gsub(description, "^%s*(.-)%s*$", "%1")
+                    if #description > 28 then description = string.sub(description, 1, 25).."..." end
+                elseif #description > 115 then
+                    description = string.sub(description, 1, 112).."..."
+                end
                 table.insert(lines, "."..item.command_key.." — "..description)
             end
         end
         if #lines > 0 then
-            commandReplyList(lines)
+            commandReplyList(lines, command == "cmds" and 175 or 170)
         else
             commandReply("No commands are currently available to this user.")
         end

@@ -492,7 +492,7 @@ Implemented the first release of the website-managed in-game administration syst
 
 ## QuizBot website command permissions and role persistence — 2026-12-09
 
-- Added `.cmds` to `game_command_catalog` through migration `20261209190000_add_cmds_command_and_role_permissions.sql`. Existing roles were granted the safe, read-only `.cmds` command so it appears in their effective permissions; newly created roles can select it independently.
+- Added `.cmds` to `game_command_catalog` through migration `20261209182008_add_cmds_command_and_role_permissions.sql`. Existing roles were granted the safe, read-only `.cmds` command so it appears in their effective permissions; newly created roles can select it independently.
 - QuizBot source version **2.8.5** now submits the actual `cmds` command key to the API instead of aliasing it to `help`. The API's existing role permission and enabled-command checks therefore use the website's `.cmds` catalogue entry.
 - Website role editor now preserves the selected role after a refresh/save and reloads its saved permission checkboxes. Saving a role reopens that same role rather than returning the selector to the blank new-role option.
 - Administrator assignment now previews the selected role's saved command permissions and explains that administrators inherit them automatically; permissions are configured once on the role, not reselected for every administrator.

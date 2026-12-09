@@ -488,3 +488,14 @@ Implemented the first release of the website-managed in-game administration syst
 - `.help` keeps its previous behavior. `.cmds` uses the existing `help` permission check, so no new Admin Panel command catalogue entry or role permission needs to be configured.
 - Updated `version_number.luau` to **2.8.4**.
 - Source changes are committed in this repository only. The obfuscated distribution file in `DigitalizedDream/Starry-s-Loader` has not been regenerated or replaced, and no Roblox runtime test has been performed. Generate and test the updated distributable before publishing it.
+
+
+## QuizBot website command permissions and role persistence — 2026-12-09
+
+- Added `.cmds` to `game_command_catalog` through migration `20261209190000_add_cmds_command_and_role_permissions.sql`. Existing roles were granted the safe, read-only `.cmds` command so it appears in their effective permissions; newly created roles can select it independently.
+- QuizBot source version **2.8.5** now submits the actual `cmds` command key to the API instead of aliasing it to `help`. The API's existing role permission and enabled-command checks therefore use the website's `.cmds` catalogue entry.
+- Website role editor now preserves the selected role after a refresh/save and reloads its saved permission checkboxes. Saving a role reopens that same role rather than returning the selector to the blank new-role option.
+- Administrator assignment now previews the selected role's saved command permissions and explains that administrators inherit them automatically; permissions are configured once on the role, not reselected for every administrator.
+- Existing `.help` behavior and permissions are unchanged.
+- The migration was applied to the live Supabase project and verified separately. The updated website source and QuizBot source are committed to GitHub. The updated Edge Function was inspected; no API code change was required because it already authorizes any enabled catalogue command key. No Edge Function redeployment was needed.
+- Roblox runtime behavior still needs an in-game test. The distribution copy in `DigitalizedDream/Starry-s-Loader` has not been regenerated in this change.

@@ -478,3 +478,13 @@ Implemented the first release of the website-managed in-game administration syst
 - The loader requires a compatible Roblox environment supporting `game:HttpGet` and `loadstring`. Obfuscation raises reverse-engineering effort but cannot prevent capture of code delivered to a public client.
 - After publishing a new distribution file, check the Cloudflare build outcome, then verify `/health`, `/scripts`, `/script/quizbot.luau`, homepage listing and copied loader URL. Do not treat a GitHub commit or queued build as proof of deployment. In-game testing is separate and must be reported honestly.
 - The Starry-s-Loader repository now has its own `HANDOFF.md` with the full gateway architecture and maintenance workflow.
+
+
+## QuizBot per-user command list — 2026-12-09
+
+- Added `.cmds` to the readable `quizbot.luau` source (version **2.8.4**).
+- `.cmds` asks the existing `/game/command` API to resolve the `help` command for the actual chat sender. The API response's `allowed_commands` is filtered against the enabled command catalogue, so the list is specific to the invoking user's registered role and current permissions rather than a global list.
+- The output identifies the sender by Roblox username and UserId before listing their available commands. If no commands are available, it reports that explicitly.
+- `.help` keeps its previous behavior. `.cmds` uses the existing `help` permission check, so no new Admin Panel command catalogue entry or role permission needs to be configured.
+- Updated `version_number.luau` to **2.8.4**.
+- Source changes are committed in this repository only. The obfuscated distribution file in `DigitalizedDream/Starry-s-Loader` has not been regenerated or replaced, and no Roblox runtime test has been performed. Generate and test the updated distributable before publishing it.

@@ -462,3 +462,19 @@ Implemented the first release of the website-managed in-game administration syst
 - Confirmed `quizbot.luau` version 2.8.2 checks the role's matching flag and returns before sending the disabled join/leave announcement.
 - The prior website/script/migration commits for the feature remain: `d6dfa22f3d8b5bf6dc9bcd1692f2acad9763ef6b`, `30a37ef6dfbf8d7f6e9ee8c322e3590ace3cca27`, migration `26b611fed91eba1e7aeddd46bb010a76331df49a`, version `32ca9ab2c3ec20bd1c2ade899cfa9e8d24ea47ad`. This follow-up only removes the unused website constant and updates current architecture/handoff details.
 - Cloudflare Worker deployment and live Roblox behavior are still not independently tested.
+
+
+## Private script distribution handoff — Starry's Loader — 2026-12-09
+
+- The readable QuizBot source of truth remains in this repository (`DigitalizedDream/Kofi-QuizBot`, branch `master`).
+- Distributable copies are hosted separately in the private repository `DigitalizedDream/Starry-s-Loader`, branch `main`, under `scripts/<filename>.luau`.
+- Intended release flow: update readable source here; generate an obfuscated copy with RealObfuscator; test the generated output in the intended Roblox environment; then publish that tested output to Starry-s-Loader. Do not replace the readable source in this repository with obfuscated output.
+- The user reported generating an obfuscated file and planned to replace the distribution file. At the time of this handoff update, that replacement has not been independently confirmed in Starry-s-Loader. Inspect the current distribution file before saying it is obfuscated or ready for public release.
+- Starry's Cloudflare Worker is named `starry-script-gateway`; expected URL: `https://starry-script-gateway.astrakofi.workers.dev`. Its source and deployment notes are in the Starry-s-Loader repository's `worker/index.js`, `wrangler.toml`, README and `HANDOFF.md`.
+- The Worker reads the private repository using the Cloudflare Worker Secret `GITHUB_TOKEN`. The fine-grained GitHub PAT should be scoped to Starry-s-Loader with Contents: Read-only. Never put the token in source, loaders, URLs or chat.
+- The Starry homepage dynamically lists `.luau` files from `scripts/`. Each card's **Copy loadstring** button copies a short command such as:
+  `loadstring(game:HttpGet("https://starry-script-gateway.astrakofi.workers.dev/script/quizbot.luau", true))()`
+  It does not copy the full script. The separate View script link and public script endpoint still expose the returned script content to anyone who can access the URL.
+- The loader requires a compatible Roblox environment supporting `game:HttpGet` and `loadstring`. Obfuscation raises reverse-engineering effort but cannot prevent capture of code delivered to a public client.
+- After publishing a new distribution file, check the Cloudflare build outcome, then verify `/health`, `/scripts`, `/script/quizbot.luau`, homepage listing and copied loader URL. Do not treat a GitHub commit or queued build as proof of deployment. In-game testing is separate and must be reported honestly.
+- The Starry-s-Loader repository now has its own `HANDOFF.md` with the full gateway architecture and maintenance workflow.

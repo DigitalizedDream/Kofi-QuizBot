@@ -1,4 +1,4 @@
-local VERSION = "2.8.3"
+local VERSION = "2.8.4"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -1953,16 +1953,19 @@ handleChatCommand = function(player: Player, message: string): boolean
     if targetCommands[command] then targetId, targetUsername = resolveCommandTarget(args[1]) end
     local reason = command == "blacklist" and #args >= 2 and table.concat(args, " ", 2) or ""
     local result = postApiJson("/game/command", {
-        actor_user_id=player.UserId, actor_username=player.Name, command=command, args=args,
+        actor_user_id=player.UserId, actor_username=player.Name, command=(command == "cmds" and "help" or command), args=args,
         target_user_id=targetId, target_username=targetUsername, reason=reason,
     })
     if not result or result.ignored then return true end
     if result.error then commandReply(result.error); return true end
     if result.message and result.message ~= "" then commandReply(result.message) end
 
-    if command == "help" then
+    if command == "help" or command == "cmds" then
         local allowed = result.allowed_commands or {}
         local lines = {}
+        if command == "cmds" then
+            commandReply("Commands available to @"..player.Name.." (UserId: "..tostring(player.UserId).."):")
+        end
         for _, item in ipairs(gameConfig.commands or {}) do
             if item.enabled and table.find(allowed, item.command_key) then
                 local description = tostring(item.description)
@@ -1970,7 +1973,11 @@ handleChatCommand = function(player: Player, message: string): boolean
                 table.insert(lines, "."..item.command_key.." — "..description)
             end
         end
-        commandReplyList(lines)
+        if #lines > 0 then
+            commandReplyList(lines)
+        else
+            commandReply("No commands are currently available to this user.")
+        end
     elseif command == "admins" then
         local names = {}
         for _, item in ipairs(result.data or {}) do

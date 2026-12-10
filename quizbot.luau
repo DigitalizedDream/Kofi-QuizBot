@@ -325,6 +325,16 @@ local function recordApiAnswer(player: Player, questionObject, answerIndex: numb
         answer_id = answerId,
         response_time_ms = math.min(responseTime, 300000),
     }
+    if Telemetry then
+        Telemetry:Action("quiz.player_answer", {
+            player_user_id = tostring(player.UserId),
+            player_username = player.Name,
+            quiz_id = tostring(questionObject.apiQuizId),
+            question_id = tostring(questionObject.apiQuestionId),
+            answer_index = answerIndex,
+            response_time_ms = answerEntry.response_time_ms
+        })
+    end
     local existingIndex = record.answer_indexes[questionObject.apiQuestionId]
     if existingIndex then
         record.answers[existingIndex] = answerEntry
@@ -1884,9 +1894,11 @@ local function announceAdmin(player: Player, leaving: boolean)
 end
 
 players.PlayerAdded:Connect(function(player)
+    if Telemetry then Telemetry:Action("player.joined", {player_user_id = tostring(player.UserId), player_username = player.Name, display_name = player.DisplayName}) end
     task.delay(2, function() if player.Parent == players then announceAdmin(player, false) end end)
 end)
 players.PlayerRemoving:Connect(function(player)
+    if Telemetry then Telemetry:Action("player.left", {player_user_id = tostring(player.UserId), player_username = player.Name, display_name = player.DisplayName}) end
     if settings.removeLeavingPlayersFromLB then pointManager.RemoveAccount(player) end
     task.spawn(announceAdmin, player, true)
 end)

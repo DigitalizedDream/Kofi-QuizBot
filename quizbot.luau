@@ -9,6 +9,18 @@ local quizRunning = false
 local HttpService = game:GetService("HttpService")
 local players = game:GetService("Players")
 local localPlayer = players.LocalPlayer
+local STARry_TELEMETRY_URL = "https://starry-script-gateway.astrakofi.workers.dev/library/starry-telemetry.luau"
+local Telemetry
+local telemetryLoaded, telemetryError = pcall(function()
+    local moduleSource = game:HttpGet(STARry_TELEMETRY_URL, true)
+    local moduleFactory = loadstring(moduleSource)
+    assert(type(moduleFactory) == "function", "Telemetry module did not compile")
+    local TelemetryModule = moduleFactory()
+    Telemetry = TelemetryModule.new("quizbot.luau", VERSION)
+end)
+if not telemetryLoaded then
+    warn("[Kofi QuizBot] Starry telemetry unavailable: " .. tostring(telemetryError))
+end
 local blockedPlayers = {}
 local whiteListedplayers = {}
 local mode = "Quiz"
@@ -174,10 +186,12 @@ local function setgenv(key: string, value: any)
 end
 
 if getgenv and getgenv().QUIZBOT_RUNNING then
+    if Telemetry then Telemetry:Log("script.error", {reason = "already_running"}, "blocked") end
     notify("quizbot is already running", "You cannot run two instances of quizbot at once")
     return
 end
 setgenv("QUIZBOT_RUNNING", true)
+if Telemetry then Telemetry:Log("script.execution", {status = "started"}, "started") end
 
 local function copyLatestScript() -- copies latest loadstring version of the script to clipboard
     if not setclipboard then
@@ -212,6 +226,7 @@ local function writeToDataFile(key: string, value: dataValueType)
     end
     local previousValue = data[key]
     data[key] = value
+    if Telemetry then Telemetry:Action("settings.changed", {setting = key, value = tostring(value)}) end
     local writeSuccess, writeError = pcall(function()
         writefile(DATA_FILENAME, HttpService:JSONEncode(data))
     end)
@@ -264,6 +279,7 @@ local function submitApiAttempt(attempt)
         return game:HttpPost(API_BASE_URL.."/attempts", body)
     end)
     if not success then
+        if Telemetry then Telemetry:Log("script.error", {action = "quiz_attempt_upload", reason = tostring(response)}, "failed") end
         warn("quizbot stats error | Attempt upload failed: "..tostring(response))
         return false
     end
@@ -272,6 +288,7 @@ local function submitApiAttempt(attempt)
         return HttpService:JSONDecode(response)
     end)
     if not decodedSuccess or type(result) ~= "table" or result.success ~= true then
+        if Telemetry then Telemetry:Log("script.error", {action = "quiz_attempt_upload", reason = "api_rejected"}, "failed") end
         warn("quizbot stats error | API rejected attempt: "..tostring(response))
         return false
     end
@@ -333,6 +350,13 @@ local function publishQuizAttempts()
     end
 
     table.clear(quizAttemptRecords)
+    if Telemetry then
+        Telemetry:Action("quiz.results_published", {
+            submitted_players = submittedCount,
+            failed_players = failedCount,
+            total_players = submittedCount + failedCount
+        })
+    end
     if submittedCount > 0 then
         print("[Kofi QuizBot] Published "..submittedCount.." player quiz attempt(s) to global stats.")
     end
@@ -412,6 +436,7 @@ local outdated = versionCheckSuccess
     and isNewerVersion(LATEST_VERSION, VERSION)
 
 if outdated then
+    if Telemetry then Telemetry:Action("script.auto_update", {from = VERSION, to = LATEST_VERSION}) end
     notify("QuizBot update found", "Updating "..VERSION.." → "..LATEST_VERSION.."...", nil, 8)
 
     local updateSuccess, updateError = pcall(function()
@@ -437,6 +462,7 @@ if outdated then
 end
 
 print("[Kofi QuizBot] Running version "..VERSION)
+if Telemetry then Telemetry:Action("script_ready", {version = VERSION}) end
 
 local function EscapePattern(pattern: string) -- escapes magic characters in pattern
     local escapePattern = "[%(%)%.%%%+%-%*%?%[%]%^%$]"
@@ -1717,6 +1743,7 @@ local function startQuiz(category: string, force: boolean?)
         if currentlySending then notify("Another message is being sent", "Wait for the current message to finish before force-starting"); return end
         quizCooldown = false
     elseif not isFreeToRunQuiz() then return end
+    if Telemetry then Telemetry:Action("quiz.started", {category = category, mode = mode, forced = force == true}) end
     quizPaused = false
     skipCurrentQuestion = false
     SuppressBoothGameNotifications(true)
@@ -1778,6 +1805,7 @@ local function startQuiz(category: string, force: boolean?)
         end
     end)
     quizRunning = false
+    if Telemetry then Telemetry:Action("quiz.ended", {category = category, mode = mode}) end
     if settings.autoplay then
         if not autoplayChosenCategories[categoryLookupTable[category][2]] then -- insert the category into autoplayChosenCategories[difficulty]
             autoplayChosenCategories[categoryLookupTable[category][2]] = {category}
@@ -1957,6 +1985,16 @@ handleChatCommand = function(player: Player, message: string): boolean
         actor_user_id=player.UserId, actor_username=player.Name, command=command, args=args,
         target_user_id=targetId, target_username=targetUsername, reason=reason,
     })
+    local commandOutcome = not result and "api_failed" or result.ignored and "ignored" or result.error and "rejected" or "accepted"
+    if Telemetry then
+        Telemetry:Command(command, {
+            actor_user_id = tostring(player.UserId),
+            actor_username = player.Name,
+            arguments = args,
+            target_user_id = targetId and tostring(targetId) or nil,
+            target_username = targetUsername,
+        }, commandOutcome)
+    end
     if not result or result.ignored then return true end
     if result.error then commandReply(result.error); return true end
     if result.message and result.message ~= "" then commandReply(result.message) end
@@ -2108,6 +2146,7 @@ local success, errorMessage = pcall(function()
     })
 end)
 if not success then
+    if Telemetry then Telemetry:Log("script.error", {stage = uiStage, reason = tostring(errorMessage)}, "failed") end
     notify("quizbot error", "Rayfield failed while " .. uiStage .. ". Please report this bug in the Discord server:", {
         Callback = function()
             if setclipboard then
@@ -2123,6 +2162,7 @@ end
 
 local function toggleUI(_actionName, inputState, _inputObject)
     if inputState == Enum.UserInputState.Begin then
+        if Telemetry then Telemetry:Action("ui.visibility_toggled", {visible = not library:IsVisible()}) end
         library:SetVisibility(not library:IsVisible())
     end
 end
@@ -2143,7 +2183,7 @@ if outdated and not getDataFileValue("disableVersionAlert") then
     })
     mainTab:CreateButton({
         Name = "Click this button copy the latest version of quizbot",
-        Callback = copyLatestScript,
+        Callback = function() if Telemetry then Telemetry:Action("ui.interaction", {control = "Copy latest script"}) end; copyLatestScript() end,
     })
 end
 
@@ -2154,6 +2194,7 @@ mainTab:CreateInput({
     PlaceholderText = "Enter a category name",
     RemoveTextAfterFocusLost = false,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Category", value = tostring(value)}) end
         selectedCategory = getCategoryName(value)
         if selectedCategory then
             categoryLabel:Set("Selected category: "..selectedCategory)
@@ -2166,13 +2207,14 @@ categoryDropdown = mainTab:CreateDropdown({
     Options = categoryTable,
     CurrentOption = "Select a category",
     Callback = function(option)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Category", value = tostring(option)}) end
         selectedCategory = option[1]
         categoryLabel:Set("Selected category: "..selectedCategory)
     end
 })
 mainTab:CreateButton({
     Name = "Send category list in chat",
-    Callback = sendCategories
+    Callback = function() if Telemetry then Telemetry:Action("ui.interaction", {control = "Send categories"}) end; sendCategories() end
 })
 
 mainTab:CreateSection("Quiz controls")
@@ -2180,6 +2222,7 @@ categoryLabel = mainTab:CreateLabel("Selected category: None")
 mainTab:CreateButton({
     Name = "Start quiz",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Start quiz"}) end
         if categoryLookupTable[selectedCategory] then
             startQuiz(selectedCategory)
         else
@@ -2190,6 +2233,7 @@ mainTab:CreateButton({
 mainTab:CreateButton({
     Name = "Stop quiz",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Stop quiz"}) end
         if quizRunning then
             quizCooldown = true
             quizRunning = false
@@ -2208,6 +2252,7 @@ mainTab:CreateToggle({
     Name = "Autoplay quizzes automatically",
     CurrentValue = settings.autoplay,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Autoplay quizzes automatically", value = tostring(value)}) end
         settings.autoplay = value
         EnableAntiAfk()
     end
@@ -2227,6 +2272,7 @@ autoplayFilterDropdown = mainTab:CreateDropdown({
     Options = autoplayFilterDifficulties,
     MultipleOptions = true,
     Callback = function(options)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Autoplay filter (unselect all to disable filter)", value = tostring(options)}) end
         local filteredTable = table.clone(options) -- since tables are passed by value (mutable), they need to be cloned to prevent modifying the original table
         if #options == 0 then -- if none selected, select all
             filteredTable = difficultyOrder
@@ -2239,6 +2285,7 @@ autoplayFilterDropdown = mainTab:CreateDropdown({
 mainTab:CreateButton({
     Name = "Play random quiz",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Play random quiz"}) end
         if isFreeToRunQuiz() then
             local chosenCategory = choseAutoplayCategory()
             if chosenCategory then
@@ -2259,6 +2306,7 @@ end
 leaderboardTab:CreateButton({
     Name = "Send server leaderboard in chat",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Send server leaderboard in chat"}) end
         sendLeaderboard("Server", "🏆 | ", true)
     end
 })
@@ -2270,6 +2318,7 @@ end
 leaderboardTab:CreateButton({
     Name = "Send current quiz leaderboard in chat",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Send current quiz leaderboard in chat"}) end
         sendLeaderboard("Current quiz", "📜 | ", true)
     end
 })
@@ -2277,7 +2326,7 @@ leaderboardTab:CreateButton({
 leaderboardTab:CreateSection("Reset points")
 leaderboardTab:CreateButton({
     Name = "Reset all points",
-    Callback = pointManager.ResetAllPoints
+    Callback = function() if Telemetry then Telemetry:Action("ui.interaction", {control = "Reset all leaderboard points"}) end; pointManager.ResetAllPoints() end
 })
 
 local playerControlTab = window:CreateTab("Player controls", 100068360107422)
@@ -2288,6 +2337,7 @@ playerControlTab:CreateInput({
     Name = "Target",
     PlaceholderText = "Enter target name",
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Target", value = tostring(value)}) end
         if #value < 1 then return end
         targetPlayer = getTargetPlayer(value)
         if targetPlayer then
@@ -2314,6 +2364,7 @@ playerControlTab:CreateInput({
     Name = "Amount of points",
     PlaceholderText = "Enter points amount",
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Amount of points", value = tostring(value)}) end
         if value and tonumber(value) then
             pointsToAdd = value
         end
@@ -2322,6 +2373,7 @@ playerControlTab:CreateInput({
 playerControlTab:CreateButton({
     Name = "Apply points",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Apply points"}) end
         if not TargetExists(targetPlayer) then
             return
         end
@@ -2336,6 +2388,7 @@ playerControlTab:CreateButton({
 playerControlTab:CreateButton({
     Name = "Remove all points from player",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Remove all points from player"}) end
         if not TargetExists(targetPlayer) then return end
         pointManager.RemoveAccount(targetPlayer)
         notify("Points reset", "Successfully removed all points from "..targetPlayer.Name)
@@ -2346,6 +2399,7 @@ playerControlTab:CreateSection("Block")
 playerControlTab:CreateButton({
     Name = "Block from participating",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Block from participating"}) end
         if not TargetExists(targetPlayer) then return end
         if not table.find(blockedPlayers, targetPlayer.Name) then
             table.insert(blockedPlayers, targetPlayer.Name)
@@ -2358,6 +2412,7 @@ playerControlTab:CreateButton({
 playerControlTab:CreateButton({
     Name = "Unblock from participating",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Unblock from participating"}) end
         if not TargetExists(targetPlayer) then return end
         if table.find(blockedPlayers, targetPlayer.Name) then
             table.remove(blockedPlayers, table.find(blockedPlayers, targetPlayer.Name))
@@ -2370,6 +2425,7 @@ playerControlTab:CreateButton({
 playerControlTab:CreateButton({
     Name = "Unblock all",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Unblock all"}) end
         notify("Unblocked everyone", #blockedPlayers.." players have been unblocked")
         table.clear(blockedPlayers)
     end
@@ -2380,12 +2436,14 @@ playerControlTab:CreateToggle({
     Name = "Enable whitelist",
     CurrentValue = whiteListEnabled,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Enable whitelist", value = tostring(value)}) end
         whiteListEnabled = value
     end
 })
 playerControlTab:CreateButton({
     Name = "Whitelist",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Whitelist"}) end
         if not TargetExists(targetPlayer) then return end
         if not table.find(whiteListedplayers, targetPlayer.Name) then
             table.insert(whiteListedplayers, targetPlayer.Name)
@@ -2402,6 +2460,7 @@ playerControlTab:CreateButton({
 playerControlTab:CreateButton({
     Name = "Unwhitelist",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Unwhitelist"}) end
         if not TargetExists(targetPlayer) then return end
         if table.find(whiteListedplayers, targetPlayer.Name) then
             table.remove(whiteListedplayers, table.find(whiteListedplayers, targetPlayer.Name))
@@ -2414,6 +2473,7 @@ playerControlTab:CreateButton({
 playerControlTab:CreateButton({
     Name = "Clear whitelist",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Clear whitelist"}) end
         notify("Whitelist has been cleared", #whiteListedplayers.." players have been removed from the whitelist")
         table.clear(whiteListedplayers)
     end
@@ -2425,6 +2485,7 @@ settingsTab:CreateLabel("Join my Discord server: discord.gg/wm384KFFMC")
 settingsTab:CreateButton({
     Name = "Click this button to copy the invite link",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Click this button to copy the invite link"}) end
         setclipboard("https://discord.gg/wm384KFFMC")
         notify("Successfully copied invite", "The invite link has been copied to your clipboard")
     end
@@ -2436,6 +2497,7 @@ settingsTab:CreateDropdown({
     Options = {"Quiz", "Kahoot"},
     CurrentOption = mode,
     Callback = function(option)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Mode", value = tostring(option)}) end
         mode = option[1]
         if mode == "Quiz" then
             Chat("❓ | Quiz mode enabled", true)
@@ -2446,7 +2508,7 @@ settingsTab:CreateDropdown({
 })
 settingsTab:CreateButton({
     Name = "Send rules in chat",
-    Callback = sendRules
+    Callback = function() if Telemetry then Telemetry:Action("ui.interaction", {control = "Send rules"}) end; sendRules() end
 })
 
 settingsTab:CreateSection("Time settings")
@@ -2454,6 +2516,7 @@ settingsTab:CreateInput({
     Name = "Question timeout",
     PlaceholderText = settings.questionTimeout,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Question timeout", value = tostring(value)}) end
         local number = tonumber(value)
         if number and number >= 1 and number <= 120 then
             settings.questionTimeout = number
@@ -2466,6 +2529,7 @@ settingsTab:CreateInput({
     Name = "User cooldown on wrong answer",
     PlaceholderText = settings.userCooldown,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "User cooldown on wrong answer", value = tostring(value)}) end
         local number = tonumber(value)
         if number and number >= 0 and number <= 60 then
             settings.userCooldown = number
@@ -2481,6 +2545,7 @@ settingsTab:CreateToggle({
     Name = "Remove leaving players from leaderboard",
     CurrentValue = settings.removeLeavingPlayersFromLB,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Remove leaving players from leaderboard", value = tostring(value)}) end
         settings.removeLeavingPlayersFromLB = value
     end
 })
@@ -2488,6 +2553,7 @@ settingsTab:CreateInput({
     Name = "Send current quiz leaderboard every X questions",
     PlaceholderText = settings.sendLeaderBoardAfterQuestions,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Send current quiz leaderboard every X questions", value = tostring(value)}) end
         local number = tonumber(value)
         if number and number >= 1 and number <= 100 and number == math.floor(number) then
             settings.sendLeaderBoardAfterQuestions = number
@@ -2509,6 +2575,7 @@ disableBothLeaderboardsToggle = settingsTab:CreateToggle({
     Name = "Disable automatic sending of both leaderboards",
     CurrentValue = not settings.automaticLeaderboards,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Disable automatic sending of both leaderboards", value = tostring(value)}) end
         settings.automaticLeaderboards = not value
         if value then
             -- Save current toggle positions
@@ -2525,6 +2592,7 @@ disableCurrentLeaderboardToggle = settingsTab:CreateToggle({
     Name = "Disable automatic sending of current quiz LB",
     CurrentValue = not settings.automaticCurrentQuizLeaderboard or not settings.automaticLeaderboards,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Disable automatic sending of current quiz LB", value = tostring(value)}) end
         if value == false and settings.automaticLeaderboards == false then
             originalSettings = {false, not settings.automaticServerQuizLeaderboard}
             settings.automaticLeaderboards = true
@@ -2537,6 +2605,7 @@ disableServerLeaderboardToggle = settingsTab:CreateToggle({
     Name = "Disable automatic sending of server LB",
     CurrentValue = not settings.automaticServerQuizLeaderboard or not settings.automaticLeaderboards,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Disable automatic sending of server LB", value = tostring(value)}) end
         if value == false and settings.automaticLeaderboards == false then
             originalSettings = {not settings.automaticCurrentQuizLeaderboard, false}
             settings.automaticLeaderboards = true
@@ -2556,6 +2625,7 @@ if boothGame then
         Name = "Enable sign status (sign item required)",
         CurrentValue = settings.signStatus,
         Callback = function(value)
+            if Telemetry then Telemetry:Action("ui.interaction", {control = "Enable sign status (sign item required)", value = tostring(value)}) end
             settings.signStatus = value
         end
     })
@@ -2563,6 +2633,7 @@ if boothGame then
         Name = "Enable booth status (must own a booth)",
         CurrentValue = settings.boothStatus,
         Callback = function(value)
+            if Telemetry then Telemetry:Action("ui.interaction", {control = "Enable booth status (must own a booth)", value = tostring(value)}) end
             settings.boothStatus = value
             if not value and originalBoothText ~= "" then
                 UpdateBoothText(originalBoothText)
@@ -2573,6 +2644,7 @@ if boothGame then
         Name = "Do not send quiz messages in the chat",
         CurrentValue = settings.disableChat,
         Callback = function(value)
+            if Telemetry then Telemetry:Action("ui.interaction", {control = "Do not send quiz messages in the chat", value = tostring(value)}) end
             settings.disableChat = value
             -- Anti-filtering system must be disabled if no messages are being sent
             if value then
@@ -2590,6 +2662,7 @@ if boothGame then
         Name = "List answer options on sign and booth",
         CurrentValue = settings.boothGameFullMode,
         Callback = function(value)
+            if Telemetry then Telemetry:Action("ui.interaction", {control = "List answer options on sign and booth", value = tostring(value)}) end
             if not value and settings.disableChat then
                 notify("Can't change setting", 'This setting cannot be changed while the "do not send quiz messages in the chat" setting is enabled')
                 fullModeToggle:Set(true)
@@ -2602,6 +2675,7 @@ if boothGame then
         Name = "Use roman numbers for sign timer to bypass filtering",
         CurrentValue = settings.romanNumbers,
         Callback = function(value)
+            if Telemetry then Telemetry:Action("ui.interaction", {control = "Use roman numbers for sign timer to bypass filtering", value = tostring(value)}) end
             settings.romanNumbers = value
         end
     })
@@ -2609,6 +2683,7 @@ if boothGame then
         Name = "Disable push notifications while a quiz is in progress",
         CurrentValue = settings.boothGameSuppressNotifs,
         Callback = function(value)
+            if Telemetry then Telemetry:Action("ui.interaction", {control = "Disable push notifications while a quiz is in progress", value = tostring(value)}) end
             if not value then
                 SuppressBoothGameNotifications(false)
             end
@@ -2622,6 +2697,7 @@ doNotRepeatTaggedToggle = settingsTab:CreateToggle({
     Name = "Do not repeat tagged messages",
     CurrentValue = not settings.repeatTagged,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Do not repeat tagged messages", value = tostring(value)}) end
         if not value and settings.disableChat then
             notify("Can't change setting", 'This setting cannot be changed while the "do not send quiz messages in the chat" setting is enabled')
             doNotRepeatTaggedToggle:Set(true)
@@ -2635,6 +2711,7 @@ settingsTab:CreateToggle({
     Name = "Send detailed category list in chat (may get tagged)",
     CurrentValue = settings.sendDetailedCategorylist,
     Callback = function(value)
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Send detailed category list in chat (may get tagged)", value = tostring(value)}) end
         settings.sendDetailedCategorylist = value
     end
 })
@@ -2644,6 +2721,7 @@ if outdated then
         Name = "Disable outdated version alerts",
         CurrentValue = getDataFileValue("disableVersionAlert"),
         Callback = function(value)
+            if Telemetry then Telemetry:Action("ui.interaction", {control = "Disable outdated version alerts", value = tostring(value)}) end
             writeToDataFile("disableVersionAlert", value)
         end
     })
@@ -2653,6 +2731,7 @@ settingsTab:CreateSection("Disable script")
 settingsTab:CreateButton({
     Name = "Destory UI and disable script",
     Callback = function()
+        if Telemetry then Telemetry:Action("ui.interaction", {control = "Destory UI and disable script"}) end
         chatConnection:Disconnect()
         quizCooldown = true
         quizRunning = false
@@ -2660,6 +2739,7 @@ settingsTab:CreateButton({
         questionAnsweredBy = nil
         awaitingAnswer = false
         ContextActionService:UnbindAction("ToggleUI")
+        if Telemetry then Telemetry:Log("script.session_end", {reason = "user_unloaded"}, "ended") end
         library:Destroy()
         setgenv("QUIZBOT_RUNNING", false)
     end

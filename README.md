@@ -160,3 +160,10 @@ birdsHard:Add("What is the only bird known to have a poisonous bite?", {"Hooded 
 
 ### Footer
 Let me know if you have any feedback either about this tutorial or quizbot. I'd be happy to help clarify and answer any questions. 😁
+
+
+## Starry activity logging
+
+When used through Starry Loader, QuizBot optionally loads Starry's shared telemetry module. It reports script launches and errors, in-game chat commands (including the command actor and target when available), quiz start/end and results, settings changes, and UI interactions to Starry's activity logs.
+
+Telemetry is best-effort and requires the client runtime to support HTTP POST requests. If the module or request support is unavailable, QuizBot continues running without telemetry. Client-reported events are not server-verified and can be spoofed or suppressed by a modified client.

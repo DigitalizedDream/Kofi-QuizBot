@@ -1,4 +1,4 @@
-local VERSION = "2.8.7"
+local VERSION = "2.8.8"
 
 local letters = {"A","B","C","D","E","F","G","H","I","J","K","L","M","N","O","P","Q","R","S","T","U","V","W","X","Y","Z"}
 local userCooldowns = {}
@@ -11,6 +11,7 @@ local players = game:GetService("Players")
 local localPlayer = players.LocalPlayer
 local STARry_TELEMETRY_URL = "https://starry-script-gateway.astrakofi.workers.dev/library/starry-telemetry.luau"
 local Telemetry
+local starryBlacklistBlocked = false
 local telemetryLoaded, telemetryError = pcall(function()
     local moduleSource = game:HttpGet(STARry_TELEMETRY_URL, true)
     local moduleFactory = loadstring(moduleSource)
@@ -19,7 +20,30 @@ local telemetryLoaded, telemetryError = pcall(function()
     Telemetry = TelemetryModule.new("quizbot.luau", VERSION)
 end)
 if not telemetryLoaded then
-    warn("[Kofi QuizBot] Starry telemetry unavailable: " .. tostring(telemetryError))
+    warn("[Kofi QuizBot] Starry verification unavailable; refusing to start:", tostring(telemetryError))
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = "Starry Verification Failed",
+            Text = "Could not verify Starry's blacklist. Please try again later.",
+            Duration = 8,
+        })
+    end)
+    return
+end
+
+local initialBlacklistAllowed, initialBlacklistStatus = Telemetry:CheckBlacklist()
+if not initialBlacklistAllowed then
+    warn("[Kofi QuizBot] Startup blocked by Starry verification:", tostring(initialBlacklistStatus))
+    pcall(function()
+        game:GetService("StarterGui"):SetCore("SendNotification", {
+            Title = initialBlacklistStatus == "verification_unavailable" and "Starry Verification Failed" or "Starry Access Restricted",
+            Text = initialBlacklistStatus == "verification_unavailable"
+                and "Could not verify Starry's blacklist. Please try again later."
+                or "This game or account is not permitted to use this Starry script.",
+            Duration = 8,
+        })
+    end)
+    return
 end
 local blockedPlayers = {}
 local whiteListedplayers = {}
@@ -1905,7 +1929,28 @@ end)
 task.spawn(function()
     refreshGameConfig()
     for _, existingPlayer in ipairs(players:GetPlayers()) do announceAdmin(existingPlayer, false) end
-    while true do task.wait(60); refreshGameConfig() end
+    while true do
+        task.wait(60)
+        local allowed, status = Telemetry:CheckBlacklist()
+        if not allowed then
+            starryBlacklistBlocked = true
+            quizRunning = false
+            quizPaused = true
+            awaitingAnswer = false
+            warn("[Kofi QuizBot] Starry access disabled:", tostring(status))
+            pcall(function()
+                StarterGui:SetCore("SendNotification", {
+                    Title = "Starry Access Restricted",
+                    Text = status == "verification_unavailable"
+                        and "Blacklist verification is unavailable. QuizBot has been disabled."
+                        or "This game or account is no longer permitted to use QuizBot.",
+                    Duration = 8,
+                })
+            end)
+            return
+        end
+        refreshGameConfig()
+    end
 end)
 
 local function getPlayerByPlayerName(name)
@@ -1982,6 +2027,7 @@ local function commandReplyList(items: {string}, maxLength: number?)
 end
 
 handleChatCommand = function(player: Player, message: string): boolean
+    if starryBlacklistBlocked then return true end
     if string.sub(message, 1, 1) ~= "." then return false end
     local command, argumentText = string.sub(message, 2):match("^(%S+)%s*(.*)$")
     if not command then return true end

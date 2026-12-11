@@ -167,3 +167,13 @@ Let me know if you have any feedback either about this tutorial or quizbot. I'd 
 When used through Starry Loader, QuizBot optionally loads Starry's shared telemetry module. It reports script launches and errors, in-game chat commands (including the command actor and target when available), quiz start/end and results, settings changes, and UI interactions to Starry's activity logs.
 
 Telemetry is best-effort and requires the client runtime to support HTTP POST requests. If the module or request support is unavailable, QuizBot continues running without telemetry. Client-reported events are not server-verified and can be spoofed or suppressed by a modified client.
+
+
+## Starry blacklist verification
+
+- Current script version: **2.8.8**.
+- Before QuizBot initializes, it checks the Starry Cloudflare gateway against the current game PlaceId and local Roblox UserId.
+- It repeats the check every 60 seconds. If the game or account becomes blacklisted, QuizBot stops its active quiz and rejects subsequent chat commands.
+- Global blacklist entries apply to every Starry script. Script-scoped entries apply only when the entry's script ID matches `quizbot.luau`.
+- If the verification service is unavailable, QuizBot refuses to start or disables itself on the next check rather than silently bypassing the blacklist.
+- This is client-side access gating, not tamper-proof server enforcement. Modified clients can bypass local checks.
